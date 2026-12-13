@@ -5,6 +5,7 @@ const CFG = window.APP_CONFIG;
 const SKEY = 'controleprecos.sessao.v2';
 const CKEY = 'controleprecos.cache.v2';
 const LIMITE_DISCREPANCIA = 0.30;
+const DIAS_VELHO = 90;
 const brl = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
 const pct = v => Math.round(v * 100) + '%';
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -53,6 +54,43 @@ async function sair() {
   render();
 }
 
+async function trocarSenha(nova) {
+  if (sessao.expires_at - Date.now() / 1000 < 60) await renovar();
+  const r = await chamar(CFG.url + '/auth/v1/user', { method: 'PUT', headers: { apikey: CFG.key, Authorization: 'Bearer ' + sessao.access_token, 'Content-Type': 'application/json' }, body: JSON.stringify({ password: nova }) });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) {
+    if (j.error_code === 'same_password') throw new Error('A nova senha deve ser diferente da atual.');
+    if (j.error_code === 'weak_password') throw new Error('Senha fraca. Use pelo menos 8 caracteres, com letras e números.');
+    throw new Error(j.msg || j.message || 'Erro ' + r.status);
+  }
+}
+async function pedirRecuperacao(email) {
+  const redir = location.protocol.startsWith('http') ? '?redirect_to=' + encodeURIComponent(location.origin + location.pathname) : '';
+  const r = await chamar(CFG.url + '/auth/v1/recover' + redir, { method: 'POST', headers: { apikey: CFG.key, 'Content-Type': 'application/json' }, body: JSON.stringify({ email }) });
+  if (!r.ok) {
+    const j = await r.json().catch(() => ({}));
+    if (j.error_code === 'over_email_send_rate_limit') throw new Error('Muitos pedidos de e-mail. Aguarde um pouco e tente de novo.');
+    throw new Error('Não foi possível enviar o e-mail de recuperação. Peça ao usuário chave para redefinir a sua senha.');
+  }
+}
+async function tratarRetornoRecuperacao() {
+  const h = new URLSearchParams(location.hash.replace(/^#/, ''));
+  if (h.get('error_description')) {
+    history.replaceState(null, '', location.pathname + location.search);
+    msgLogin = h.get('error_code') === 'otp_expired' ? 'O link de recuperação expirou. Peça um novo.' : 'Não foi possível validar o link de recuperação.';
+    return false;
+  }
+  if (h.get('type') !== 'recovery' || !h.get('access_token')) return false;
+  const tok = h.get('access_token');
+  history.replaceState(null, '', location.pathname + location.search);
+  const r = await chamar(CFG.url + '/auth/v1/user', { headers: { apikey: CFG.key, Authorization: 'Bearer ' + tok } });
+  const u = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error('Não foi possível validar o link de recuperação.');
+  gravarSessao({ access_token: tok, refresh_token: h.get('refresh_token'), expires_at: Math.floor(Date.now() / 1000) + Number(h.get('expires_in') || 3600), user: { id: u.id, email: u.email } });
+  recuperando = true; view = 'senha';
+  return true;
+}
+
 function traduzir(j, status) {
   const c = j && j.code, m = (j && j.message) || '';
   if (c === '23505') return 'Já existe um registro com esse nome.';
@@ -86,6 +124,10 @@ let busca = '';
 let edicao = null;
 let lancLoja = '';
 let carregando = false;
+let hist = null;
+let recuperando = false;
+let modoLogin = 'entrar';
+let msgLogin = '';
 const abertos = new Set();
 
 function aplicar(c) {
@@ -128,6 +170,8 @@ const lojaPorId = id => dados.lojas.find(l => l.id === id);
 const rotuloItem = it => `${it.nome} ${it.dosagem} · ${it.qtd} cp`;
 const precoAtual = (itemId, lojaId) => dados.precos.find(p => p.itemId === itemId && p.lojaId === lojaId);
 const dataCurta = iso => iso ? new Date(iso).toLocaleDateString('pt-BR') : '';
+const diasDesde = iso => iso ? Math.floor((Date.now() - new Date(iso).getTime()) / 86400000) : 0;
+const velho = p => !!p && diasDesde(p.em) > DIAS_VELHO;
 
 function mediana(v) {
   const s = [...v].sort((a, b) => a - b), m = Math.floor(s.length / 2);
@@ -155,7 +199,7 @@ function analisar(c) {
   for (const it of c.itens) {
     for (const p of dados.precos.filter(x => x.itemId === it.id && x.status === 'ok' && x.valor > 0)) {
       const loja = lojaPorId(p.lojaId);
-      if (loja) ofertas.push({ item: it, loja, valor: p.valor, unit: p.valor / it.qtd, alerta: alertaPreco(it, p) });
+      if (loja) ofertas.push({ item: it, loja, valor: p.valor, unit: p.valor / it.qtd, alerta: alertaPreco(it, p), em: p.em });
     }
   }
   ofertas.sort((a, b) => a.unit - b.unit);
@@ -168,11 +212,12 @@ function analisar(c) {
 function celula(it, loja, venc) {
   const p = precoAtual(it.id, loja.id);
   if (!p) return '<td class="nd">—</td>';
-  if (p.status === 'sem_estoque') return `<td class="off" title="Lançado em ${esc(dataCurta(p.em))}"><span>sem estoque</span></td>`;
+  const selo = velho(p) ? `<small class="vh" title="Lançado em ${esc(dataCurta(p.em))}. Confirme antes de comprar.">⏱ há ${diasDesde(p.em)} dias</small>` : '';
+  if (p.status === 'sem_estoque') return `<td class="off" title="Lançado em ${esc(dataCurta(p.em))}"><span>sem estoque</span>${selo}</td>`;
   const ganhou = venc && venc.item.id === it.id && venc.loja.id === loja.id;
   const al = alertaPreco(it, p);
   const sinal = al ? ` <span title="${al === 'alto' ? 'Muito acima dos outros preços deste item' : 'Muito abaixo dos outros preços deste item'}">⚠</span>` : '';
-  return `<td class="${ganhou ? 'win' : ''}" title="Lançado em ${esc(dataCurta(p.em))}">${brl.format(p.valor)}${sinal}<small>${brl.format(p.valor / it.qtd)}/cp</small></td>`;
+  return `<td class="${ganhou ? 'win' : ''}" title="Lançado em ${esc(dataCurta(p.em))}">${brl.format(p.valor)}${sinal}<small>${brl.format(p.valor / it.qtd)}/cp</small>${selo}</td>`;
 }
 
 function cartao(c) {
@@ -184,7 +229,8 @@ function cartao(c) {
     resumo = `<div class="venc"><span class="preco">${brl.format(v.unit)}/cp</span>
       <span>${esc(v.loja.nome)} · ${esc(rotuloItem(v.item))} · ${brl.format(v.valor)} a caixa</span>
       ${a.economia > 0 ? `<span class="eco">${pct(a.economia)} mais barato que o pior preço</span>` : ''}</div>
-      ${v.alerta === 'baixo' ? '<div class="aviso">Este preço está bem abaixo dos outros do mesmo item. Confira antes de comprar.</div>' : ''}`;
+      ${v.alerta === 'baixo' ? '<div class="aviso">Este preço está bem abaixo dos outros do mesmo item. Confira antes de comprar.</div>' : ''}
+      ${diasDesde(v.em) > DIAS_VELHO ? `<div class="aviso">Este preço foi lançado há ${diasDesde(v.em)} dias. Confirme antes de comprar.</div>` : ''}`;
   }
   const maxUnit = a.pior ? a.pior.unit : 1;
   const rank = a.ofertas.slice(0, 8).map((o, i) => `
@@ -193,7 +239,7 @@ function cartao(c) {
     <span class="vl">${brl.format(o.unit)}</span></div>`).join('');
   const itens = [...c.itens].sort((x, y) => cmp(x.nome, y.nome) || x.qtd - y.qtd);
   const tabela = `<div class="tw"><table><thead><tr><th>Item</th>${dados.lojas.map(l => `<th>${esc(l.nome)}</th>`).join('')}</tr></thead><tbody>
-    ${itens.map(it => `<tr><td>${esc(it.nome)} ${esc(it.dosagem)}<small>${it.qtd} comprimidos</small></td>${dados.lojas.map(l => celula(it, l, a.venc)).join('')}</tr>`).join('')}
+    ${itens.map(it => `<tr><td>${esc(it.nome)} ${esc(it.dosagem)}<small>${it.qtd} comprimidos · <button class="link" data-hist="${esc(it.id)}">histórico</button></small></td>${dados.lojas.map(l => celula(it, l, a.venc)).join('')}</tr>`).join('')}
     </tbody></table></div>`;
   const tag = c.tipo === 'grupo' ? 'grupo · ' + c.itens.length + ' itens' : c.itens.length + (c.itens.length > 1 ? ' embalagens' : ' embalagem');
   return `<details class="card" data-id="${esc(c.id)}"${abertos.has(c.id) ? ' open' : ''}><summary>
@@ -221,13 +267,78 @@ function telaLancar() {
     corpo = `<div class="card">${itens.map(it => {
       const p = precoAtual(it.id, loja.id);
       const atual = !p ? 'sem preço lançado' : p.status === 'sem_estoque' ? `sem estoque (${dataCurta(p.em)})` : `atual: ${brl.format(p.valor)} (${dataCurta(p.em)})`;
-      return `<div class="lanc" data-item="${esc(it.id)}"><div><strong>${esc(it.nome)}</strong> <span class="sub">${esc(it.dosagem)} · ${it.qtd} cp</span><div class="atual">${esc(atual)}</div></div>
+      const atualTxt = velho(p) ? atual + ' · desatualizado' : atual;
+      return `<div class="lanc" data-item="${esc(it.id)}"><div><strong>${esc(it.nome)}</strong> <span class="sub">${esc(it.dosagem)} · ${it.qtd} cp</span><div class="atual">${esc(atualTxt)}</div></div>
         <input type="text" inputmode="decimal" placeholder="R$" aria-label="Preço de ${esc(rotuloItem(it))}">
         <label class="se"><input type="checkbox"> sem estoque</label></div>`;
     }).join('')}</div>
     <div class="acoes"><button class="btn pri" id="lancsalvar">Salvar preços</button></div>`;
   }
   return `<h2>Lançar preços</h2><div class="campo"><label for="lancloja">Loja</label><select id="lancloja">${opcoes}</select></div>${corpo}`;
+}
+
+const corLoja = id => {
+  const i = [...dados.lojas].sort((a, b) => cmp(a.nome, b.nome)).findIndex(l => l.id === id);
+  return i >= 0 && i < 8 ? `var(--s${i + 1})` : 'var(--mut)';
+};
+async function abrirHistorico(itemId) {
+  hist = { itemId, rows: null }; view = 'historico'; render();
+  try {
+    hist.rows = await rest('GET', 'precos', { query: `?select=loja_id,valor,status,lancado_em&item_id=eq.${encodeURIComponent(itemId)}&order=lancado_em.asc&limit=1000` });
+  } catch (e) {
+    hist = null; view = 'comparador';
+    if (e.auth) { render(); } avisar(e.rede ? 'Sem conexão: o histórico precisa de internet.' : e.message, true); render(); return;
+  }
+  render();
+}
+function graficoHistorico(rows) {
+  const pts = rows.filter(r => r.status === 'ok' && r.valor > 0).map(r => ({ t: new Date(r.lancado_em).getTime(), v: Number(r.valor), loja: r.loja_id }));
+  if (!pts.length) return '<div class="vazio">Sem preços lançados para este item.</div>';
+  const W = Math.max(320, Math.min(680, ((document.getElementById('app') || {}).clientWidth || 680) - 34)), H = 260, ml = 62, mr = 14, mt = 14, mb = 34;
+  const t0 = Math.min(...pts.map(p => p.t)), t1 = Math.max(...pts.map(p => p.t));
+  let v0 = Math.min(...pts.map(p => p.v)), v1 = Math.max(...pts.map(p => p.v));
+  const pad = (v1 - v0) * 0.15 || v1 * 0.1; v0 = Math.max(0, v0 - pad); v1 += pad;
+  const x = t => t1 === t0 ? ml + (W - ml - mr) / 2 : ml + (t - t0) / (t1 - t0) * (W - ml - mr);
+  const y = v => mt + (1 - (v - v0) / (v1 - v0)) * (H - mt - mb);
+  const grade = [0, 1, 2, 3].map(i => { const v = v0 + (v1 - v0) * i / 3; return `<line x1="${ml}" x2="${W - mr}" y1="${y(v)}" y2="${y(v)}" class="g-grade"/><text x="${ml - 8}" y="${y(v) + 4}" text-anchor="end" class="g-txt">${brl.format(v)}</text>`; }).join('');
+  const nx = t1 === t0 ? 1 : 4;
+  const fmt = t => new Date(t).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', year: '2-digit' });
+  const visto = new Set();
+  const eixoX = Array.from({ length: nx }, (_, i) => {
+    const t = nx === 1 ? t0 : t0 + (t1 - t0) * i / (nx - 1), lb = fmt(t);
+    if (visto.has(lb)) return ''; visto.add(lb);
+    const anc = nx === 1 ? 'middle' : i === 0 ? 'start' : i === nx - 1 ? 'end' : 'middle';
+    return `<text x="${nx === 1 ? x(t) : i === 0 ? ml : i === nx - 1 ? W - mr : x(t)}" y="${H - 10}" text-anchor="${anc}" class="g-txt">${lb}</text>`;
+  }).join('');
+  const lojas = [...new Set(pts.map(p => p.loja))];
+  const series = lojas.map(id => {
+    const ps = pts.filter(p => p.loja === id), nome = (lojaPorId(id) || { nome: id }).nome, cor = corLoja(id);
+    const linha = ps.length > 1 ? `<polyline fill="none" stroke="${cor}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" points="${ps.map(p => x(p.t).toFixed(1) + ',' + y(p.v).toFixed(1)).join(' ')}"/>` : '';
+    const marcas = ps.map(p => {
+      const tip = `${nome} · ${brl.format(p.v)} · ${new Date(p.t).toLocaleDateString('pt-BR')}`;
+      return `<g class="ponto" tabindex="0" data-tip="${esc(tip)}"><circle cx="${x(p.t).toFixed(1)}" cy="${y(p.v).toFixed(1)}" r="14" fill="transparent"/><circle cx="${x(p.t).toFixed(1)}" cy="${y(p.v).toFixed(1)}" r="5" fill="${cor}" class="g-anel"/></g>`;
+    }).join('');
+    return linha + marcas;
+  }).join('');
+  const legenda = lojas.map(id => `<span class="leg"><i style="background:${corLoja(id)}"></i>${esc((lojaPorId(id) || { nome: id }).nome)}</span>`).join('');
+  const aviso = t1 === t0 ? '<p class="nota">Só há uma data de lançamento até agora. As linhas aparecem conforme novos preços forem lançados.</p>' : '';
+  return `<div class="legenda">${legenda}</div><div class="grafico"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Evolução do preço da caixa por loja">${grade}${eixoX}${series}</svg><div class="dica" id="dica" hidden></div></div>${aviso}`;
+}
+function telaHistorico() {
+  const it = dados.itens.find(i => i.id === hist.itemId);
+  const topo = `<div class="acoes" style="margin:0 0 .8rem"><button class="btn pq" id="hvoltar">← Voltar</button></div><h2>Histórico: ${it ? esc(rotuloItem(it)) : ''}</h2>`;
+  if (!hist.rows) return topo + '<div class="vazio">Carregando…</div>';
+  const linhas = [...hist.rows].reverse().map(r => `<tr><td>${esc(new Date(r.lancado_em).toLocaleString('pt-BR'))}</td><td>${esc((lojaPorId(r.loja_id) || { nome: r.loja_id }).nome)}</td><td>${r.status === 'ok' ? brl.format(Number(r.valor)) : 'sem estoque'}</td></tr>`).join('');
+  return `${topo}<p class="nota">Preço da caixa lançado em cada loja ao longo do tempo.</p><div class="card" style="padding:1rem">${graficoHistorico(hist.rows)}</div>
+    <details class="card" style="margin-top:.8rem"><summary style="padding:.8rem 1rem"><strong>Ver como tabela</strong></summary><div class="corpo"><div class="tw"><table><thead><tr><th>Lançado em</th><th>Loja</th><th>Preço</th></tr></thead><tbody>${linhas}</tbody></table></div></div></details>`;
+}
+
+function telaSenha() {
+  return `<form class="login card" id="form-senha" style="padding:1.2rem"><h2>${recuperando ? 'Definir nova senha' : 'Alterar senha'}</h2>
+    <div class="campo"><label for="snova">Nova senha</label><input type="password" id="snova" autocomplete="new-password" minlength="8" required></div>
+    <div class="campo"><label for="sconf">Repita a nova senha</label><input type="password" id="sconf" autocomplete="new-password" minlength="8" required></div>
+    <div class="acoes" style="margin-top:0"><button class="btn pri" type="submit" id="sbtn">Salvar senha</button>${recuperando ? '' : '<button class="btn" type="button" id="scancel">Cancelar</button>'}</div>
+    <p class="aviso" id="serro" hidden></p><p class="nota">Use pelo menos 8 caracteres, com letras e números.</p></form>`;
 }
 
 function produtosUnicos() {
@@ -288,11 +399,17 @@ function telaCadastros() {
 }
 
 function telaLogin() {
+  if (modoLogin === 'recuperar') {
+    return `<form class="login card" id="form-recuperar" style="padding:1.2rem"><h2>Recuperar senha</h2>
+      <div class="campo"><label for="remail">E-mail da sua conta</label><input type="email" id="remail" autocomplete="username" required></div>
+      <button class="btn pri" type="submit" id="rbtn">Enviar link</button> <button class="btn" type="button" id="rvoltar">Voltar</button>
+      <p class="aviso" id="rerro" hidden></p><p class="nota" style="margin-top:1rem">Você receberá um e-mail com um link para criar uma nova senha. Se o e-mail não chegar, peça ao usuário chave para redefinir.</p></form>`;
+  }
   return `<form class="login card" id="form-login" style="padding:1.2rem"><h2>Entrar</h2>
     <div class="campo"><label for="lemail">E-mail</label><input type="email" id="lemail" autocomplete="username" required></div>
     <div class="campo"><label for="lsenha">Senha</label><input type="password" id="lsenha" autocomplete="current-password" required></div>
-    <button class="btn pri" type="submit" id="lbtn">Entrar</button>
-    <p class="aviso" id="lerro" hidden></p>
+    <button class="btn pri" type="submit" id="lbtn">Entrar</button> <button class="btn" type="button" id="esqueci">Esqueci a senha</button>
+    <p class="aviso" id="lerro" ${msgLogin ? '' : 'hidden'}>${esc(msgLogin)}</p>
     <p class="nota" style="margin-top:1rem">O acesso é só para a família. Se ainda não tem conta, peça ao usuário chave.</p></form>`;
 }
 
@@ -312,15 +429,16 @@ function render() {
     abas.innerHTML = ''; usr.innerHTML = ''; faixa.hidden = true;
     app.innerHTML = telaLogin(); ligar(); return;
   }
-  usr.innerHTML = `<span>${esc(sessao.user.email)}</span>${papel ? `<span class="papel">${papel === 'chave' ? 'Chave' : 'Membro'}</span>` : ''}<button id="sair">Sair</button>`;
+  usr.innerHTML = `<span>${esc(sessao.user.email)}</span>${papel ? `<span class="papel">${papel === 'chave' ? 'Chave' : 'Membro'}</span>` : ''}<button id="trocasenha">Senha</button><button id="sair">Sair</button>`;
+  if (recuperando) { abas.innerHTML = ''; faixa.hidden = true; app.innerHTML = telaSenha(); ligar(); return; }
   faixa.hidden = !offline;
   if (offline) faixa.textContent = `Sem conexão: mostrando os dados de ${new Date(offline).toLocaleString('pt-BR')}. Lançamentos precisam de internet.`;
   if (carregando && !papel) { abas.innerHTML = ''; app.innerHTML = '<div class="vazio">Carregando…</div>'; ligar(); return; }
   if (!papel) { abas.innerHTML = ''; app.innerHTML = telaSemAcesso(); ligar(); return; }
   const disp = abasDisponiveis();
-  if (!disp.some(a => a[0] === view)) view = 'comparador';
+  if (!disp.some(a => a[0] === view) && !['historico', 'senha'].includes(view)) view = 'comparador';
   abas.innerHTML = disp.map(([v, t]) => `<button data-view="${v}" class="${v === view ? 'ativa' : ''}">${t}</button>`).join('');
-  app.innerHTML = view === 'comparador' ? telaComparador() : view === 'lancar' ? telaLancar() : view === 'grupos' ? telaGrupos() : telaCadastros();
+  app.innerHTML = view === 'comparador' ? telaComparador() : view === 'lancar' ? telaLancar() : view === 'grupos' ? telaGrupos() : view === 'historico' && hist ? telaHistorico() : view === 'senha' ? telaSenha() : telaCadastros();
   ligar();
 }
 
@@ -345,6 +463,44 @@ function ligar() {
     catch (e) { er.textContent = e.message; er.hidden = false; b.disabled = false; b.textContent = 'Entrar'; }
   });
   const sr = el('#sair'); if (sr) sr.onclick = sair;
+  const ts = el('#trocasenha'); if (ts) ts.onclick = () => { view = 'senha'; render(); };
+  const es = el('#esqueci'); if (es) es.onclick = () => { modoLogin = 'recuperar'; msgLogin = ''; render(); };
+  const rv = el('#rvoltar'); if (rv) rv.onclick = () => { modoLogin = 'entrar'; render(); };
+  const fr = el('#form-recuperar');
+  if (fr) fr.addEventListener('submit', async ev => {
+    ev.preventDefault();
+    const b = el('#rbtn'), er = el('#rerro'); b.disabled = true; er.hidden = true;
+    try { await pedirRecuperacao(el('#remail').value.trim()); er.textContent = 'Pedido enviado. Se o e-mail estiver cadastrado, o link chega em alguns minutos (olhe também o spam).'; er.hidden = false; }
+    catch (e) { er.textContent = e.message; er.hidden = false; }
+    b.disabled = false;
+  });
+  const fs = el('#form-senha');
+  if (fs) fs.addEventListener('submit', async ev => {
+    ev.preventDefault();
+    const er = el('#serro'), n = el('#snova').value, c = el('#sconf').value; er.hidden = true;
+    if (n.length < 8) { er.textContent = 'A senha precisa ter pelo menos 8 caracteres.'; er.hidden = false; return; }
+    if (n !== c) { er.textContent = 'As duas senhas não são iguais.'; er.hidden = false; return; }
+    const b = el('#sbtn'); b.disabled = true; b.textContent = 'Salvando…';
+    try {
+      await trocarSenha(n);
+      const veioDoEmail = recuperando; recuperando = false; view = 'comparador';
+      avisar('Senha alterada.'); if (veioDoEmail || !papel) await carregar(); else render();
+    } catch (e) { er.textContent = e.message; er.hidden = false; b.disabled = false; b.textContent = 'Salvar senha'; }
+  });
+  const sc = el('#scancel'); if (sc) sc.onclick = () => { view = 'comparador'; render(); };
+  const hv = el('#hvoltar'); if (hv) hv.onclick = () => { hist = null; view = 'comparador'; render(); };
+  document.querySelectorAll('[data-hist]').forEach(b => b.onclick = ev => { ev.preventDefault(); ev.stopPropagation(); abrirHistorico(b.dataset.hist); });
+  const dica = el('#dica');
+  document.querySelectorAll('.ponto').forEach(g => {
+    const mostrar = () => {
+      const c = g.querySelector('circle:last-child').getBoundingClientRect(), box = g.closest('.grafico').getBoundingClientRect();
+      dica.textContent = g.dataset.tip; dica.hidden = false;
+      const lx = Math.min(Math.max(c.left - box.left + c.width / 2, 110), box.width - 110);
+      dica.style.left = lx + 'px'; dica.style.top = (c.top - box.top - 8) + 'px';
+    };
+    g.addEventListener('mouseenter', mostrar); g.addEventListener('focus', mostrar); g.addEventListener('click', mostrar);
+    g.addEventListener('mouseleave', () => { dica.hidden = true; }); g.addEventListener('blur', () => { dica.hidden = true; });
+  });
   const tn = el('#tentar'); if (tn) tn.onclick = carregar;
 
   const bq = el('#busca');
@@ -452,5 +608,8 @@ $('#abas').addEventListener('click', e => {
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => {});
 
 window.addEventListener('online', () => { if (sessao && offline) carregar(); });
-if (sessao) { const c = lerJSON(CKEY); if (c && c.uid === sessao.user.id) { aplicar(c); } carregar(); } else render();
+(async () => {
+  try { if (await tratarRetornoRecuperacao()) { render(); carregar(); return; } } catch (e) { gravarSessao(null); msgLogin = e.message; }
+  if (sessao) { const c = lerJSON(CKEY); if (c && c.uid === sessao.user.id) { aplicar(c); } carregar(); } else render();
+})();
 })();
