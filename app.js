@@ -6,9 +6,10 @@ const NS = CFG.ns || 'controleprecos';
 const DEMO = !!CFG.demo;
 const SKEY = NS + '.sessao.v2';
 const CKEY = NS + '.cache.v2';
+const CLKEY = NS + '.colecao.v1';
 const LIMITE_DISCREPANCIA = 0.30;
 const DIAS_VELHO = 90;
-const VERSAO = '12 · 14/12/2026';
+const VERSAO = '13 · 14/12/2026';
 (() => { const v = document.getElementById('versao'); if (v) v.textContent = 'Versão ' + VERSAO; })();
 const brl = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
 const pct = v => Math.round(v * 100) + '%';
@@ -118,9 +119,94 @@ async function rest(metodo, tabela, { query = '', corpo, retornar = false } = {}
 }
 const lista = ids => '(' + ids.map(i => '"' + String(i).replace(/"/g, '') + '"').join(',') + ')';
 
+
+/* ---------- coleções e perfis de produto ---------- */
+// Cada coleção tem um perfil (tipo de produto). O perfil define os nomes que aparecem na tela e as unidades de medida.
+const UNID = {
+  comprimido: { abr: 'cp', um: 'comprimido', pl: 'comprimidos' },
+  unidade: { abr: 'un', um: 'unidade', pl: 'unidades' },
+  kg: { abr: 'kg', um: 'quilo', pl: 'quilos' },
+  litro: { abr: 'L', um: 'litro', pl: 'litros' },
+  metro: { abr: 'm', um: 'metro', pl: 'metros' },
+  m2: { abr: 'm²', um: 'metro quadrado', pl: 'metros quadrados' }
+};
+const unid = u => UNID[u] || UNID.unidade;
+const maiuscula = t => t ? t.charAt(0).toUpperCase() + t.slice(1) : t;
+const NOTA_GERAL = 'A equivalência entre marcas e produtos é critério do usuário: confira se atende ao seu uso antes de trocar.';
+const PERFIS = {
+  remedios: {
+    nome: 'Remédios', icone: '💊', desc: 'Farmácias: preço por comprimido, genéricos com nome original e promoções.',
+    produto: 'remédio', produtos: 'remédios', emb: 'caixa', embs: 'caixas',
+    variante: { rotulo: 'Dosagem', ex: '2,5', obrig: true }, unidades: ['comprimido'], similar: true,
+    exNome: 'Concor', exQtd: '30', exEmb: '30, 60…', exEmbGrupo: '30 e 60', exGrupo: 'Rosuvastatina + Ezetimiba 20/10',
+    exLista: 'Drogasil;Trezete;20/10;30;102,49\nDrogasil;Inilok;40;30;76,66;2;54,90',
+    nota: 'A equivalência entre marcas é critério do usuário: confirme qualquer troca de medicamento com médico ou farmacêutico.'
+  },
+  construcao: {
+    nome: 'Construção e oficina', icone: '🧱', desc: 'Cimento, tintas, vernizes, madeira, parafusos e ferramentas: preço por quilo, litro, metro ou peça.',
+    produto: 'material', produtos: 'materiais', emb: 'embalagem', embs: 'embalagens',
+    variante: { rotulo: 'Especificação', ex: 'CP-II', obrig: false }, unidades: ['kg', 'litro', 'metro', 'm2', 'unidade'], similar: false,
+    exNome: 'Cimento Forte', exQtd: '50', exEmb: '25 kg, 50 kg…', exEmbGrupo: '25 kg e 50 kg', exGrupo: 'Cimento CP-II (todas as marcas)',
+    exLista: 'Casa Forte;Cimento Forte;CP-II;50;38,90\nCasa Forte;Verniz Marítimo;Brilhante;0,9;52,00',
+    nota: NOTA_GERAL
+  },
+  pet: {
+    nome: 'Pet', icone: '🐾', desc: 'Ração, areia, petiscos e higiene: preço por quilo, litro ou unidade.',
+    produto: 'produto', produtos: 'produtos', emb: 'embalagem', embs: 'embalagens',
+    variante: { rotulo: 'Tipo', ex: 'Adulto', obrig: false }, unidades: ['kg', 'unidade', 'litro'], similar: false,
+    exNome: 'Ração Premium', exQtd: '15', exEmb: '1 kg, 15 kg…', exEmbGrupo: '1 kg e 15 kg', exGrupo: 'Ração adulto raças médias',
+    exLista: 'PetCenter;Ração Premium;Adulto;15;189,90',
+    nota: NOTA_GERAL
+  },
+  casa: {
+    nome: 'Casa, higiene e limpeza', icone: '🧴', desc: 'Fraldas, detergente, papel higiênico e afins: preço por unidade, litro ou quilo.',
+    produto: 'produto', produtos: 'produtos', emb: 'embalagem', embs: 'embalagens',
+    variante: { rotulo: 'Tamanho ou tipo', ex: 'M', obrig: false }, unidades: ['unidade', 'litro', 'kg'], similar: false,
+    exNome: 'Fralda Conforto', exQtd: '60', exEmb: '30, 60, 120…', exEmbGrupo: '60 e 120', exGrupo: 'Fralda tamanho M',
+    exLista: 'Mercado Bom;Fralda Conforto;M;60;74,90',
+    nota: NOTA_GERAL
+  },
+  personalizado: {
+    nome: 'Personalizado', icone: '✨', desc: 'Você escolhe os nomes (produto, plural, variação) e as unidades de medida.',
+    produto: 'produto', produtos: 'produtos', emb: 'embalagem', embs: 'embalagens',
+    variante: null, unidades: ['unidade', 'kg', 'litro', 'metro', 'm2', 'comprimido'], similar: false,
+    exNome: 'Nome do produto', exQtd: '1', exEmb: '1, 5…', exEmbGrupo: '1 e 5', exGrupo: 'Produtos equivalentes',
+    exLista: 'Loja A;Produto X;;1;10,00',
+    nota: NOTA_GERAL
+  }
+};
+const COL_PADRAO = { id: 'remedios', nome: 'Remédios', perfil: 'remedios', rotulos: {} };
+let colecoes = [COL_PADRAO];
+let colId = lerJSON(CLKEY) || COL_PADRAO.id;
+function perfilDe(c) {
+  const base = PERFIS[c && c.perfil] || PERFIS.personalizado;
+  const r = (c && c.rotulos) || {};
+  const p = { ...base };
+  if (base === PERFIS.personalizado) {
+    if (r.produto) p.produto = r.produto;
+    p.produtos = r.produtos || (r.produto ? r.produto + 's' : base.produtos);
+    p.variante = r.variante ? { rotulo: r.variante, ex: '', obrig: false } : null;
+    const us = (r.unidades || []).filter(u => UNID[u]);
+    if (us.length) p.unidades = us;
+  }
+  p.Produto = maiuscula(p.produto); p.Produtos = maiuscula(p.produtos);
+  return p;
+}
+const colAtual = () => colecoes.find(c => c.id === colId) || colecoes[0];
+const P = () => perfilDe(colAtual());
+const fmtQtd = q => Number(q).toLocaleString('pt-BR', { maximumFractionDigits: 3 });
+const lerQtd = t => { const n = Number(String(t).trim().replace(',', '.')); return Number.isFinite(n) ? Math.round(n * 1000) / 1000 : NaN; };
+const qtdTxt = it => `${fmtQtd(it.qtd)} ${unid(it.unidade).abr}`;
+const qtdLongo = it => { const u = unid(it.unidade); return `${fmtQtd(it.qtd)} ${Number(it.qtd) === 1 ? u.um : u.pl}`; };
+const brlUn = v => v >= 0.1 ? brl.format(v) : new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL', minimumFractionDigits: 3, maximumFractionDigits: 4 }).format(v);
+const fmtUnV = (v, it) => `${brlUn(v)}/${unid(it && it.unidade).abr}`;
+const nomeDose = it => it.dosagem ? `${it.nome} ${it.dosagem}` : it.nome;
+const descItem = it => [it.dosagem, qtdTxt(it)].filter(Boolean).join(' · ');
+
 /* ---------- dados ---------- */
 const vazio = () => ({ lojas: [], grupos: [], itens: [], precos: [] });
-let dados = vazio();
+let dados = vazio();   // só a coleção em uso
+let tudo = vazio();    // todas as coleções
 let papel = null;
 let offline = false;
 let view = 'comparador';
@@ -135,14 +221,26 @@ let msgLogin = '';
 let imp = { texto: '', linhas: null, fonte: 'site' };
 const abertos = new Set();
 
+const daColecao = x => (x.colecaoId || COL_PADRAO.id) === colId;
+function fatiar() {
+  if (!colecoes.some(c => c.id === colId)) colId = colecoes[0].id;
+  const itens = tudo.itens.filter(daColecao), ids = new Set(itens.map(i => i.id));
+  dados = { lojas: tudo.lojas.filter(daColecao), grupos: tudo.grupos.filter(daColecao), itens, precos: tudo.precos.filter(p => ids.has(p.itemId)) };
+}
 function aplicar(c) {
-  papel = c.papel; dados = c.dados;
+  papel = c.papel; colecoes = c.colecoes && c.colecoes.length ? c.colecoes : [COL_PADRAO]; tudo = c.dados; fatiar();
+}
+function trocarColecao(id) {
+  colId = id; gravarJSON(CLKEY, id);
+  edicao = null; busca = ''; pesqBusca = ''; painelSel = ''; lancLoja = ''; hist = null; view = view === 'historico' ? 'comparador' : view;
+  fatiar(); render(); window.scrollTo(0, 0);
 }
 async function carregar() {
   carregando = true; render();
   try {
-    const [perfil, lojas, grupos, itens, precos] = await Promise.all([
+    const [perfil, cols, lojas, grupos, itens, precos] = await Promise.all([
       rest('GET', 'perfis', { query: `?select=papel&user_id=eq.${sessao.user.id}` }),
+      rest('GET', 'colecoes', { query: '?select=*&order=criado_em' }),
       rest('GET', 'lojas', { query: '?select=*&order=nome' }),
       rest('GET', 'grupos', { query: '?select=*&order=nome' }),
       rest('GET', 'itens', { query: '?select=*&order=nome,qtd' }),
@@ -150,10 +248,11 @@ async function carregar() {
     ]);
     const c = {
       papel: perfil && perfil[0] ? perfil[0].papel : null,
+      colecoes: cols.map(x => ({ id: x.id, nome: x.nome, perfil: x.perfil, rotulos: x.rotulos || {} })),
       dados: {
-        lojas,
-        grupos,
-        itens: itens.map(i => ({ id: i.id, nome: i.nome, dosagem: i.dosagem, qtd: i.qtd, unidade: i.unidade, grupoId: i.grupo_id, generico: !!i.generico, nomeOriginal: i.nome_original || '' })),
+        lojas: lojas.map(l => ({ id: l.id, nome: l.nome, colecaoId: l.colecao_id })),
+        grupos: grupos.map(g => ({ id: g.id, nome: g.nome, colecaoId: g.colecao_id })),
+        itens: itens.map(i => ({ id: i.id, nome: i.nome, dosagem: i.dosagem || '', qtd: Number(i.qtd), unidade: i.unidade, grupoId: i.grupo_id, colecaoId: i.colecao_id, generico: !!i.generico, nomeOriginal: i.nome_original || '' })),
         precos: precos.map(p => ({ itemId: p.item_id, lojaId: p.loja_id, valor: p.valor == null ? null : Number(p.valor), status: p.status, em: p.lancado_em, promoQtd: p.qtd_promo || null, promoValor: p.valor_promo == null ? null : Number(p.valor_promo), fonte: p.fonte || 'manual' }))
       },
       em: new Date().toISOString()
@@ -173,9 +272,9 @@ async function carregar() {
 const norm = s => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
 const etiqueta = it => it && it.generico ? ` <span class="gen" title="${esc(it.nomeOriginal ? 'Genérico de ' + it.nomeOriginal : 'Medicamento genérico')}">${esc(it.nomeOriginal ? 'Genérico de ' + it.nomeOriginal : 'Genérico')}</span>` : '';
 const promoTxt = p => p && p.promoQtd ? `${p.promoQtd} por ${brl.format(p.promoValor)} cada` : '';
-const chaveProduto = it => it.nome.trim().toLowerCase() + '|' + it.dosagem;
+const chaveProduto = it => it.nome.trim().toLowerCase() + '|' + it.dosagem + '|' + it.unidade;
 const lojaPorId = id => dados.lojas.find(l => l.id === id);
-const rotuloItem = it => `${it.nome} ${it.dosagem} · ${it.qtd} cp`;
+const rotuloItem = it => `${nomeDose(it)} · ${qtdTxt(it)}`;
 const precoAtual = (itemId, lojaId) => dados.precos.find(p => p.itemId === itemId && p.lojaId === lojaId);
 const dataCurta = iso => iso ? new Date(iso).toLocaleDateString('pt-BR') : '';
 const diasDesde = iso => iso ? Math.floor((Date.now() - new Date(iso).getTime()) / 86400000) : 0;
@@ -191,7 +290,7 @@ function comparaveis() {
   for (const it of dados.itens) {
     if (it.grupoId && mapa.has('g:' + it.grupoId)) { mapa.get('g:' + it.grupoId).itens.push(it); continue; }
     const k = 'p:' + chaveProduto(it);
-    if (!mapa.has(k)) mapa.set(k, { tipo: 'produto', id: k, nome: `${it.nome} ${it.dosagem}`, itens: [] });
+    if (!mapa.has(k)) mapa.set(k, { tipo: 'produto', id: k, nome: nomeDose(it), itens: [] });
     mapa.get(k).itens.push(it);
   }
   return [...mapa.values()].filter(c => c.itens.length).sort((a, b) => cmp(a.nome, b.nome));
@@ -227,8 +326,8 @@ function celula(it, loja, venc) {
   const ganhou = venc && venc.item.id === it.id && venc.loja.id === loja.id;
   const al = alertaPreco(it, p);
   const sinal = al ? ` <span title="${al === 'alto' ? 'Muito acima dos outros preços deste item' : 'Muito abaixo dos outros preços deste item'}">⚠</span>` : '';
-  const promo = p.promoQtd ? `<small class="promo" title="Preço de cada caixa levando ${p.promoQtd}: ${brl.format(p.promoValor / it.qtd)}/cp">🏷 ${esc(promoTxt(p))}</small>` : '';
-  return `<td class="${ganhou ? 'win' : ''}" title="Lançado em ${esc(dataCurta(p.em))}${p.fonte === 'site' ? ' (site)' : ''}">${brl.format(p.valor)}${sinal}<small>${brl.format(p.valor / it.qtd)}/cp</small>${promo}${selo}</td>`;
+  const promo = p.promoQtd ? `<small class="promo" title="Preço de cada ${P().emb} levando ${p.promoQtd}: ${fmtUnV(p.promoValor / it.qtd, it)}">🏷 ${esc(promoTxt(p))}</small>` : '';
+  return `<td class="${ganhou ? 'win' : ''}" title="Lançado em ${esc(dataCurta(p.em))}${p.fonte === 'site' ? ' (site)' : ''}">${brl.format(p.valor)}${sinal}<small>${fmtUnV(p.valor / it.qtd, it)}</small>${promo}${selo}</td>`;
 }
 
 function cartao(c) {
@@ -237,41 +336,41 @@ function cartao(c) {
   if (!a.venc) resumo = '<div class="sub">Sem preço disponível</div>';
   else {
     const v = a.venc;
-    resumo = `<div class="venc"><span class="preco">${brl.format(v.unit)}/cp</span>
-      <span>${esc(v.loja.nome)} · ${esc(rotuloItem(v.item))}${etiqueta(v.item)} · ${brl.format(v.valor)} a caixa</span>
+    resumo = `<div class="venc"><span class="preco">${fmtUnV(v.unit, v.item)}</span>
+      <span>${esc(v.loja.nome)} · ${esc(rotuloItem(v.item))}${etiqueta(v.item)} · ${brl.format(v.valor)} a ${P().emb}</span>
       ${a.economia > 0 ? `<span class="eco">${pct(a.economia)} mais barato que o pior preço</span>` : ''}</div>
-      ${a.melhorPromo ? `<div class="promo-aviso">🏷 Levando ${a.melhorPromo.promo.qtd} caixas, ${esc(a.melhorPromo.loja.nome)} · ${esc(rotuloItem(a.melhorPromo.item))} sai por ${brl.format(a.melhorPromo.promo.unit)}/cp (${esc(promoTxt({ promoQtd: a.melhorPromo.promo.qtd, promoValor: a.melhorPromo.promo.valor }))}).</div>` : ''}
+      ${a.melhorPromo ? `<div class="promo-aviso">🏷 Levando ${a.melhorPromo.promo.qtd} ${P().embs}, ${esc(a.melhorPromo.loja.nome)} · ${esc(rotuloItem(a.melhorPromo.item))} sai por ${fmtUnV(a.melhorPromo.promo.unit, a.melhorPromo.item)} (${esc(promoTxt({ promoQtd: a.melhorPromo.promo.qtd, promoValor: a.melhorPromo.promo.valor }))}).</div>` : ''}
       ${v.alerta === 'baixo' ? '<div class="aviso">Este preço está bem abaixo dos outros do mesmo item. Confira antes de comprar.</div>' : ''}
       ${diasDesde(v.em) > DIAS_VELHO ? `<div class="aviso">Este preço foi lançado há ${diasDesde(v.em)} dias. Confirme antes de comprar.</div>` : ''}`;
   }
   const maxUnit = a.pior ? a.pior.unit : 1;
   const rank = a.ofertas.slice(0, 8).map((o, i) => `
-    <div class="lin ${i === 0 ? 'w' : ''}"><span class="nm" title="${esc(o.loja.nome + ' · ' + rotuloItem(o.item))}">${esc(o.loja.nome)}<small class="sub">${esc(o.item.nome)}${etiqueta(o.item)} · ${o.item.qtd} cp</small></span>
+    <div class="lin ${i === 0 ? 'w' : ''}"><span class="nm" title="${esc(o.loja.nome + ' · ' + rotuloItem(o.item))}">${esc(o.loja.nome)}<small class="sub">${esc(o.item.nome)}${etiqueta(o.item)} · ${esc(qtdTxt(o.item))}</small></span>
     <span class="trilho"><span class="barra" style="display:block;width:${Math.max(4, o.unit / maxUnit * 100)}%"></span></span>
-    <span class="vl">${brl.format(o.unit)}</span></div>`).join('');
+    <span class="vl">${brlUn(o.unit)}</span></div>`).join('');
+  const uc = unid(c.itens[0].unidade), pf = P();
   const itens = [...c.itens].sort((x, y) => cmp(x.nome, y.nome) || x.qtd - y.qtd);
   const tabela = `<div class="tw"><table><thead><tr><th>Item</th>${dados.lojas.map(l => `<th>${esc(l.nome)}</th>`).join('')}</tr></thead><tbody>
-    ${itens.map(it => `<tr><td>${esc(it.nome)} ${esc(it.dosagem)}${etiqueta(it)}<small>${it.qtd} comprimidos · <button class="link" data-hist="${esc(it.id)}">histórico</button></small></td>${dados.lojas.map(l => celula(it, l, a.venc)).join('')}</tr>`).join('')}
+    ${itens.map(it => `<tr><td>${esc(nomeDose(it))}${etiqueta(it)}<small>${esc(qtdLongo(it))} · <button class="link" data-hist="${esc(it.id)}">histórico</button></small></td>${dados.lojas.map(l => celula(it, l, a.venc)).join('')}</tr>`).join('')}
     </tbody></table></div>`;
   const tag = c.tipo === 'grupo' ? 'grupo · ' + c.itens.length + ' itens' : c.itens.length + (c.itens.length > 1 ? ' embalagens' : ' embalagem');
   return `<details class="card" data-id="${esc(c.id)}"${abertos.has(c.id) ? ' open' : ''}><summary>
     <div class="tit"><strong>${esc(c.nome)}</strong><span class="tag">${esc(tag)}</span></div>${resumo}</summary>
-    <div class="corpo"><h3>Ranking por preço por comprimido</h3><div class="rank">${rank || '<div class="sub">Sem preços</div>'}</div>
-    <h3>Preços por loja (caixa e por comprimido)</h3>${tabela}
-    <p class="nota">⚠ marca preço mais de ${pct(LIMITE_DISCREPANCIA)} distante da mediana dos preços do mesmo item. Célula verde é o melhor preço por comprimido do grupo. Passe o mouse (ou toque e segure) numa célula para ver a data do lançamento. 🏷 indica promoção do tipo "leve mais, pague menos" (preço de cada caixa levando a quantidade indicada).</p></div></details>`;
+    <div class="corpo"><h3>Ranking por preço por ${esc(uc.um)}</h3><div class="rank">${rank || '<div class="sub">Sem preços</div>'}</div>
+    <h3>Preços por loja (${esc(pf.emb)} e por ${esc(uc.um)})</h3>${tabela}
+    <p class="nota">⚠ marca preço mais de ${pct(LIMITE_DISCREPANCIA)} distante da mediana dos preços do mesmo item. Célula verde é o melhor preço por ${esc(uc.um)} do grupo. Passe o mouse (ou toque e segure) numa célula para ver a data do lançamento. 🏷 indica promoção do tipo "leve mais, pague menos" (preço de cada ${esc(pf.emb)} levando a quantidade indicada).</p></div></details>`;
 }
 
 function telaComparador() {
   const q = busca.trim().toLowerCase();
   const todos = comparaveis();
   const l = q ? todos.filter(c => (c.nome + ' ' + c.itens.map(i => i.nome).join(' ')).toLowerCase().includes(q)) : todos;
-  return `<input class="busca" id="busca" type="search" placeholder="Buscar remédio ou grupo" value="${esc(busca)}" aria-label="Buscar">
+  return `<input class="busca" id="busca" type="search" placeholder="Buscar ${esc(P().produto)} ou grupo" value="${esc(busca)}" aria-label="Buscar">
     ${l.map(cartao).join('') || '<div class="vazio">Nada encontrado.</div>'}`;
 }
 
 /* ---------- painel ---------- */
 let painelHist = null, painelCarregando = false, painelSel = '';
-const fmtUn = v => brl.format(v) + '/cp';
 async function carregarPainel() {
   if (painelCarregando) return;
   painelCarregando = true;
@@ -299,12 +398,12 @@ function serieComparavel(c) {
 }
 function telaPainel() {
   const todos = comparaveis();
-  if (!todos.length || !dados.lojas.length) return '<div class="vazio">Cadastre lojas e remédios primeiro.</div>';
+  if (!todos.length || !dados.lojas.length) return `<div class="vazio">Cadastre lojas e ${esc(P().produtos)} primeiro.</div>`;
   const an = todos.map(c => ({ c, a: analisar(c) })).filter(x => x.a.ofertas.length);
   const precosOk = dados.precos.filter(p => p.status === 'ok' && p.valor > 0);
   const recentes = dados.precos.filter(p => diasDesde(p.em) <= 30).length;
   const kpi = (n, t) => `<div class="kpi"><strong>${esc(n)}</strong><span>${esc(t)}</span></div>`;
-  const kpis = `<div class="kpis">${kpi(todos.length, 'remédios e grupos')}${kpi(dados.lojas.length, 'lojas')}${kpi(precosOk.length, 'preços ativos')}${kpi(dados.precos.length ? pct(recentes / dados.precos.length) : '—', 'atualizados em 30 dias')}</div>`;
+  const kpis = `<div class="kpis">${kpi(todos.length, P().produtos + ' e grupos')}${kpi(dados.lojas.length, 'lojas')}${kpi(precosOk.length, 'preços ativos')}${kpi(dados.precos.length ? pct(recentes / dados.precos.length) : '—', 'atualizados em 30 dias')}</div>`;
 
   const vit = new Map(dados.lojas.map(l => [l.id, 0]));
   for (const x of an) if (x.a.venc) vit.set(x.a.venc.loja.id, (vit.get(x.a.venc.loja.id) || 0) + 1);
@@ -325,7 +424,7 @@ function telaPainel() {
 
   const eco = an.filter(x => x.a.economia > 0).sort((a, b) => b.a.economia - a.a.economia);
   const maxE = Math.max(0.01, ...eco.map(x => x.a.economia));
-  const economia = eco.map(x => barraH(x.c.nome, `${x.a.venc.loja.nome} ${fmtUn(x.a.venc.unit)} · pior ${fmtUn(x.a.pior.unit)}`, x.a.economia / maxE * 100, 'var(--pri)', pct(x.a.economia))).join('');
+  const economia = eco.map(x => barraH(x.c.nome, `${x.a.venc.loja.nome} ${fmtUnV(x.a.venc.unit, x.a.venc.item)} · pior ${fmtUnV(x.a.pior.unit, x.a.pior.item)}`, x.a.economia / maxE * 100, 'var(--pri)', pct(x.a.economia))).join('');
 
   if (!painelSel || !todos.some(c => c.id === painelSel)) painelSel = (eco[0] ? eco[0].c : todos[0]).id;
   const escolhido = todos.find(c => c.id === painelSel);
@@ -334,13 +433,13 @@ function telaPainel() {
   if (painelHist === null) evolucao = '<div class="vazio">Carregando histórico…</div>';
   else {
     const pts = serieComparavel(escolhido);
-    evolucao = graficoLinhas(pts, 'Evolução do menor preço por comprimido, por loja', 'Sem histórico para este remédio.', fmtUn);
+    evolucao = graficoLinhas(pts, `Evolução do menor preço por ${unid(escolhido.itens[0].unidade).um}, por loja`, 'Sem histórico para este item.', v => fmtUnV(v, escolhido.itens[0]));
   }
   return `<h2>Painel</h2>${kpis}
-    <div class="card pnl"><h3>Quem tem o melhor preço</h3><p class="nota">Em quantos remédios e grupos cada loja é a mais barata por comprimido hoje.</p><div class="rank">${venc}</div></div>
-    <div class="card pnl"><h3>Quanto cada loja custa a mais</h3><p class="nota">Média de quanto o melhor preço de cada loja fica acima do melhor preço do remédio. Quanto menor, melhor. Só entram os remédios em que a loja tem preço.</p><div class="rank">${indice || '<div class="sub">Sem dados.</div>'}</div></div>
-    <div class="card pnl"><h3>Onde escolher a loja mais compensa</h3><p class="nota">Economia ao comprar no melhor preço em vez do pior, por comprimido.</p><div class="rank">${economia || '<div class="sub">Nenhum remédio com mais de uma opção de preço.</div>'}</div></div>
-    <div class="card pnl"><h3>Evolução no tempo</h3><div class="campo"><label for="pnsel">Remédio ou grupo</label><select id="pnsel">${opc}</select></div><p class="nota">Menor preço por comprimido de cada loja a cada data de pesquisa. As linhas ganham forma conforme novas pesquisas forem lançadas.</p>${evolucao}</div>`;
+    <div class="card pnl"><h3>Quem tem o melhor preço</h3><p class="nota">Em quantos ${esc(P().produtos)} e grupos cada loja é a mais barata hoje, por unidade de medida.</p><div class="rank">${venc}</div></div>
+    <div class="card pnl"><h3>Quanto cada loja custa a mais</h3><p class="nota">Média de quanto o melhor preço de cada loja fica acima do melhor preço do item. Quanto menor, melhor. Só entram os itens em que a loja tem preço.</p><div class="rank">${indice || '<div class="sub">Sem dados.</div>'}</div></div>
+    <div class="card pnl"><h3>Onde escolher a loja mais compensa</h3><p class="nota">Economia ao comprar no melhor preço em vez do pior, por unidade de medida.</p><div class="rank">${economia || '<div class="sub">Nenhum item com mais de uma opção de preço.</div>'}</div></div>
+    <div class="card pnl"><h3>Evolução no tempo</h3><div class="campo"><label for="pnsel">${esc(P().Produto)} ou grupo</label><select id="pnsel">${opc}</select></div><p class="nota">Menor preço por unidade de medida de cada loja a cada data de pesquisa. As linhas ganham forma conforme novas pesquisas forem lançadas.</p>${evolucao}</div>`;
 }
 
 /* ---------- pesquisar hoje ---------- */
@@ -369,8 +468,7 @@ function idadeCelula(p) {
 }
 function telaPesquisar() {
   const todos = comparaveis();
-  if (!dados.lojas.length || !todos.length) return '<div class="vazio">Cadastre lojas e remédios primeiro.</div>';
-  for (const id of [...pesqSel]) if (!todos.some(c => c.id === id)) pesqSel.delete(id);
+  if (!dados.lojas.length || !todos.length) return `<div class="vazio">Cadastre lojas e ${esc(P().produtos)} primeiro.</div>`;
   const q = norm(pesqBusca);
   const lista = q ? todos.filter(c => norm(c.nome + ' ' + c.itens.map(i => i.nome).join(' ')).includes(q)) : todos;
   const linhas = lista.map(c => {
@@ -384,16 +482,16 @@ function telaPesquisar() {
   const blocos = escolhidos.map(c => {
     const itens = [...c.itens].sort((x, y) => cmp(x.nome, y.nome) || x.qtd - y.qtd);
     return `<div class="card pbloco"><h3>${esc(c.nome)}</h3><div class="tw"><table><thead><tr><th>Item</th>${lojasOrd.map(l => `<th>${esc(l.nome)}</th>`).join('')}</tr></thead><tbody>
-      ${itens.map(it => `<tr><td>${esc(it.nome)} ${esc(it.dosagem)}${etiqueta(it)}<small>${it.qtd} comprimidos</small></td>${lojasOrd.map(l => idadeCelula(precoAtual(it.id, l.id))).join('')}</tr>`).join('')}
+      ${itens.map(it => `<tr><td>${esc(nomeDose(it))}${etiqueta(it)}<small>${esc(qtdLongo(it))}</small></td>${lojasOrd.map(l => idadeCelula(precoAtual(it.id, l.id))).join('')}</tr>`).join('')}
       </tbody></table></div></div>`;
   }).join('');
   const lancar = escolhidos.length ? `<div class="acoes plancar"><span class="sub">Já pesquisou? Lançar preços na loja:</span>${lojasOrd.map(l => `<button class="btn" data-plancar="${esc(l.id)}">${esc(l.nome)}</button>`).join('')}</div>` : '';
   return `<h2>Pesquisar hoje</h2>
-    <p class="nota">Marque um ou mais remédios para pesquisar. Abaixo aparece, por loja, o preço atual e há quanto tempo ele foi lançado, para você ver o que falta conferir.</p>
-    <input class="busca" id="pbusca" type="search" placeholder="Filtrar a lista de remédios" value="${esc(pesqBusca)}" aria-label="Filtrar remédios">
-    <div class="acoes pacoes"><button class="btn" id="pantigos">Marcar os 5 mais desatualizados</button><button class="btn" id="pvis">Marcar todos da lista</button><button class="btn" id="plimpar">Limpar seleção</button><span class="sub">${pesqSel.size} selecionado${pesqSel.size === 1 ? '' : 's'}</span></div>
+    <p class="nota">Marque um ou mais itens para pesquisar. Abaixo aparece, por loja, o preço atual e há quanto tempo ele foi lançado, para você ver o que falta conferir.</p>
+    <input class="busca" id="pbusca" type="search" placeholder="Filtrar a lista de ${esc(P().produtos)}" value="${esc(pesqBusca)}" aria-label="Filtrar ${esc(P().produtos)}">
+    <div class="acoes pacoes"><button class="btn" id="pantigos">Marcar os 5 mais desatualizados</button><button class="btn" id="pvis">Marcar todos da lista</button><button class="btn" id="plimpar">Limpar seleção</button><span class="sub">${escolhidos.length} selecionado${escolhidos.length === 1 ? '' : 's'}</span></div>
     <div class="plista">${linhas || '<div class="vazio">Nada encontrado.</div>'}</div>
-    ${escolhidos.length ? `<h3 class="ptit">Lista para pesquisar</h3>${blocos}${lancar}<p class="nota">Verde: lançado hoje. Vermelho: mais de ${DIAS_VELHO} dias ou sem preço. A seleção fica guardada neste aparelho.</p>` : '<div class="vazio">Nenhum remédio marcado ainda.</div>'}`;
+    ${escolhidos.length ? `<h3 class="ptit">Lista para pesquisar</h3>${blocos}${lancar}<p class="nota">Verde: lançado hoje. Vermelho: mais de ${DIAS_VELHO} dias ou sem preço. A seleção fica guardada neste aparelho.</p>` : '<div class="vazio">Nada marcado ainda.</div>'}`;
 }
 
 /* ---------- cópia de segurança ---------- */
@@ -414,20 +512,20 @@ const carimboArquivo = () => new Date().toISOString().slice(0, 10);
 async function baixarBackup(formato) {
   const b = $(formato === 'csv' ? '#bkcsv' : '#bkjson'), rot = b.textContent; b.disabled = true; b.textContent = 'Preparando…';
   const ok = await acao(async () => {
-    const [lojas, grupos, itens, hist, perfis] = await Promise.all([
-      lerTudo('lojas', 'nome'), lerTudo('grupos', 'nome'), lerTudo('itens', 'nome,qtd'), lerTudo('precos', 'lancado_em,id'),
+    const [colecoesB, lojas, grupos, itens, hist, perfis] = await Promise.all([
+      lerTudo('colecoes', 'criado_em'), lerTudo('lojas', 'nome'), lerTudo('grupos', 'nome'), lerTudo('itens', 'nome,qtd'), lerTudo('precos', 'lancado_em,id'),
       formato === 'json' ? lerTudo('perfis', 'user_id') : Promise.resolve([])
     ]);
     if (formato === 'json') {
-      baixarArquivo(`pesquisa-precos-copia-${carimboArquivo()}.json`, JSON.stringify({ gerado_em: new Date().toISOString(), lojas, grupos, itens, precos: hist, perfis }, null, 1), 'application/json');
+      baixarArquivo(`pesquisa-precos-copia-${carimboArquivo()}.json`, JSON.stringify({ gerado_em: new Date().toISOString(), colecoes: colecoesB, lojas, grupos, itens, precos: hist, perfis }, null, 1), 'application/json');
     } else {
-      const L = new Map(lojas.map(l => [l.id, l.nome])), I = new Map(itens.map(i => [i.id, i])), G = new Map(grupos.map(g => [g.id, g.nome]));
+      const C = new Map(colecoesB.map(c => [c.id, c.nome])), L = new Map(lojas.map(l => [l.id, l.nome])), I = new Map(itens.map(i => [i.id, i])), G = new Map(grupos.map(g => [g.id, g.nome]));
       const cel = v => { const t = v == null ? '' : String(v); return /[";\n]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t; };
       const num = v => v == null ? '' : String(v).replace('.', ',');
-      const cab = ['data', 'loja', 'produto', 'dosagem', 'qtd', 'generico', 'grupo', 'situacao', 'preco', 'preco_por_comprimido', 'promo_qtd', 'promo_preco_cada', 'origem'];
+      const cab = ['data', 'loja', 'produto', 'dosagem', 'qtd', 'generico', 'grupo', 'situacao', 'preco', 'preco_por_unidade', 'promo_qtd', 'promo_preco_cada', 'origem', 'unidade', 'colecao'];
       const linhas = hist.map(p => { const i = I.get(p.item_id) || {}; return [
-        String(p.lancado_em || '').slice(0, 10), L.get(p.loja_id) || p.loja_id, i.nome || p.item_id, i.dosagem, i.qtd, i.generico ? 'sim' : '', G.get(i.grupo_id) || '',
-        p.status === 'sem_estoque' ? 'sem estoque' : 'ok', num(p.valor), p.valor && i.qtd ? num((p.valor / i.qtd).toFixed(2)) : '', p.qtd_promo || '', num(p.valor_promo), p.fonte === 'site' ? 'site' : 'manual'
+        String(p.lancado_em || '').slice(0, 10), L.get(p.loja_id) || p.loja_id, i.nome || p.item_id, i.dosagem, i.qtd == null ? '' : String(i.qtd).replace('.', ','), i.generico ? 'sim' : '', G.get(i.grupo_id) || '',
+        p.status === 'sem_estoque' ? 'sem estoque' : 'ok', num(p.valor), p.valor && i.qtd ? num(Number((p.valor / i.qtd).toFixed(4))) : '', p.qtd_promo || '', num(p.valor_promo), p.fonte === 'site' ? 'site' : 'manual', i.unidade || '', C.get(i.colecao_id) || ''
       ].map(cel).join(';'); });
       baixarArquivo(`pesquisa-precos-historico-${carimboArquivo()}.csv`, '﻿' + cab.join(';') + '\r\n' + linhas.join('\r\n') + '\r\n', 'text/csv;charset=utf-8');
     }
@@ -441,15 +539,15 @@ function telaLancar() {
   if (!dados.lojas.length) return '<div class="vazio">Nenhuma loja cadastrada ainda.</div>';
   const loja = dados.lojas.find(l => l.id === lancLoja);
   const opcoes = `<option value="">Escolha a loja…</option>` + dados.lojas.map(l => `<option value="${esc(l.id)}" ${l.id === lancLoja ? 'selected' : ''}>${esc(l.nome)}</option>`).join('');
-  let corpo = '<p class="nota">Escolha a loja onde você pesquisou. Preencha só os remédios que conferiu; o que ficar em branco não muda. Para confirmar que o preço continua o mesmo, digite-o de novo.</p>';
+  let corpo = '<p class="nota">Escolha a loja onde você pesquisou. Preencha só os itens que conferiu; o que ficar em branco não muda. Para confirmar que o preço continua o mesmo, digite-o de novo.</p>';
   if (loja) {
     const itens = [...dados.itens].sort((a, b) => cmp(a.nome, b.nome) || a.qtd - b.qtd);
     corpo = `<div class="card">${itens.map(it => {
       const p = precoAtual(it.id, loja.id);
       const atual = !p ? 'sem preço lançado' : p.status === 'sem_estoque' ? `sem estoque (${dataCurta(p.em)})` : `atual: ${brl.format(p.valor)} (${dataCurta(p.em)})`;
       const atualTxt = velho(p) ? atual + ' · desatualizado' : atual;
-      return `<div class="lanc" data-item="${esc(it.id)}"><div><strong>${esc(it.nome)}</strong>${etiqueta(it)} <span class="sub">${esc(it.dosagem)} · ${it.qtd} cp</span><div class="atual">${esc(atualTxt)}${p && p.promoQtd ? ' · 🏷 ' + esc(promoTxt(p)) : ''}</div>
-          <details class="pr"><summary>promoção (opcional)</summary><div class="dois"><input type="number" class="pq" min="2" step="1" placeholder="Leve (qtd)" aria-label="Quantidade da promoção"><input type="text" inputmode="decimal" class="pv" placeholder="R$ cada" aria-label="Preço de cada caixa na promoção"></div></details></div>
+      return `<div class="lanc" data-item="${esc(it.id)}"><div><strong>${esc(it.nome)}</strong>${etiqueta(it)} <span class="sub">${esc(descItem(it))}</span><div class="atual">${esc(atualTxt)}${p && p.promoQtd ? ' · 🏷 ' + esc(promoTxt(p)) : ''}</div>
+          <details class="pr"><summary>promoção (opcional)</summary><div class="dois"><input type="number" class="pq" min="2" step="1" placeholder="Leve (qtd)" aria-label="Quantidade da promoção"><input type="text" inputmode="decimal" class="pv" placeholder="R$ cada" aria-label="Preço de cada ${esc(P().emb)} na promoção"></div></details></div>
         <input type="text" class="vp" inputmode="decimal" placeholder="R$" aria-label="Preço de ${esc(rotuloItem(it))}">
         <label class="se"><input type="checkbox"> sem estoque</label></div>`;
     }).join('')}</div>
@@ -474,7 +572,7 @@ async function abrirHistorico(itemId) {
 }
 function graficoHistorico(rows) {
   const pts = rows.filter(r => r.status === 'ok' && r.valor > 0).map(r => ({ t: new Date(r.lancado_em).getTime(), v: Number(r.valor), loja: r.loja_id }));
-  return graficoLinhas(pts, 'Evolução do preço da caixa por loja', 'Sem preços lançados para este item.', brl.format);
+  return graficoLinhas(pts, `Evolução do preço da ${P().emb} por loja`, 'Sem preços lançados para este item.', brl.format);
 }
 function graficoLinhas(pts, aria, vazio, fmtV) {
   if (!pts.length) return `<div class="vazio">${esc(vazio)}</div>`;
@@ -513,7 +611,7 @@ function telaHistorico() {
   const topo = `<div class="acoes" style="margin:0 0 .8rem"><button class="btn pq" id="hvoltar">← Voltar</button></div><h2>Histórico: ${it ? esc(rotuloItem(it)) : ''}</h2>`;
   if (!hist.rows) return topo + '<div class="vazio">Carregando…</div>';
   const linhas = [...hist.rows].reverse().map(r => `<tr><td>${esc(new Date(r.lancado_em).toLocaleString('pt-BR'))}</td><td>${esc((lojaPorId(r.loja_id) || { nome: r.loja_id }).nome)}</td><td>${r.status === 'ok' ? brl.format(Number(r.valor)) : 'sem estoque'}</td></tr>`).join('');
-  return `${topo}<p class="nota">Preço da caixa lançado em cada loja ao longo do tempo.</p><div class="card" style="padding:1rem">${graficoHistorico(hist.rows)}</div>
+  return `${topo}<p class="nota">Preço da ${esc(P().emb)} lançado em cada loja ao longo do tempo.</p><div class="card" style="padding:1rem">${graficoHistorico(hist.rows)}</div>
     <details class="card" style="margin-top:.8rem"><summary style="padding:.8rem 1rem"><strong>Ver como tabela</strong></summary><div class="corpo"><div class="tw"><table><thead><tr><th>Lançado em</th><th>Loja</th><th>Preço</th></tr></thead><tbody>${linhas}</tbody></table></div></div></details>`;
 }
 
@@ -525,6 +623,7 @@ function telaSenha() {
     <p class="aviso" id="serro" hidden></p><p class="nota">Use pelo menos 8 caracteres, com letras e números.</p></form>`;
 }
 
+const colVar = () => { const v = P().variante; return v ? v.rotulo : 'variação (pode ficar em branco)'; };
 function interpretarImportacao(texto) {
   const out = [];
   texto.split(/\r?\n/).forEach((bruta, n) => {
@@ -533,11 +632,11 @@ function interpretarImportacao(texto) {
     if (norm(c[0]) === 'loja') return;
     const L = { n: n + 1, c };
     const loja = dados.lojas.find(l => norm(l.nome) === norm(c[0]));
-    const qtd = parseInt(c[3], 10);
-    const item = dados.itens.find(i => norm(i.nome) === norm(c[1]) && norm(i.dosagem) === norm(c[2]) && i.qtd === qtd);
-    if (c.length < 5) L.erro = 'Faltam colunas (mínimo: loja; produto; dosagem; qtd; preço)';
+    const qtd = lerQtd(c[3] || '');
+    const item = dados.itens.find(i => norm(i.nome) === norm(c[1]) && norm(i.dosagem) === norm(c[2]) && Number(i.qtd) === qtd);
+    if (c.length < 5) L.erro = `Faltam colunas (mínimo: loja; produto; ${colVar().toLowerCase()}; qtd; preço)`;
     else if (!loja) L.erro = `Loja "${c[0]}" não cadastrada`;
-    else if (!item) L.erro = `Item "${c[1]} ${c[2]} · ${c[3]} cp" não cadastrado`;
+    else if (!item) L.erro = `Item "${[c[1], c[2]].filter(Boolean).join(' ')} · ${c[3]}" não cadastrado`;
     else {
       L.loja = loja; L.item = item;
       if (/^sem/i.test(c[4])) { L.status = 'sem_estoque'; L.valor = null; }
@@ -577,8 +676,8 @@ function telaImportar() {
       <div class="acoes"><button class="btn pri" id="iimportar" ${ok.length ? '' : 'disabled'}>Importar ${ok.length} preço${ok.length === 1 ? '' : 's'}</button></div>`;
   }
   return `<h2>Importar preços</h2>
-    <p class="nota">Cole uma linha por preço, com as colunas separadas por ponto e vírgula (ou copie direto de uma planilha):<br><code>loja; produto; dosagem; qtd; preço; promo-qtd; promo-preço-cada</code><br>As duas últimas são opcionais. Use <code>sem estoque</code> no lugar do preço quando faltar. A loja e o produto precisam já estar cadastrados.</p>
-    <div class="campo"><label for="itxt">Lista de preços</label><textarea id="itxt" rows="8" placeholder="Drogasil;Trezete;20/10;30;102,49&#10;Drogasil;Inilok;40;30;76,66;2;54,90">${esc(imp.texto)}</textarea></div>
+    <p class="nota">Cole uma linha por preço, com as colunas separadas por ponto e vírgula (ou copie direto de uma planilha):<br><code>loja; produto; ${esc(colVar().toLowerCase())}; qtd; preço; promo-qtd; promo-preço-cada</code><br>As duas últimas são opcionais. Use <code>sem estoque</code> no lugar do preço quando faltar. A loja e o ${esc(P().produto)} precisam já estar cadastrados. A quantidade é a da embalagem, na unidade do item (por exemplo, 0,9 para 0,9 L).</p>
+    <div class="campo"><label for="itxt">Lista de preços</label><textarea id="itxt" rows="8" placeholder="${esc(P().exLista).replace(/\n/g, '&#10;')}">${esc(imp.texto)}</textarea></div>
     <div class="campo"><label for="ifonte">Origem dos preços</label><select id="ifonte"><option value="site" ${imp.fonte === 'site' ? 'selected' : ''}>Site da loja</option><option value="manual" ${imp.fonte === 'manual' ? 'selected' : ''}>Digitação / loja física</option></select></div>
     <div class="acoes"><button class="btn pri" id="iler">Conferir lista</button></div>${previa}`;
 }
@@ -596,29 +695,34 @@ function produtosUnicos() {
   const m = new Map();
   for (const it of dados.itens) {
     const k = chaveProduto(it);
-    if (!m.has(k)) m.set(k, { k, nome: it.nome, dosagem: it.dosagem, itens: [] });
+    if (!m.has(k)) m.set(k, { k, nome: it.nome, dosagem: it.dosagem, unidade: it.unidade, itens: [] });
     m.get(k).itens.push(it);
   }
   return [...m.values()].sort((a, b) => cmp(a.nome, b.nome));
 }
 
 function telaGrupos() {
+  const pf = P();
   if (edicao) {
     const prods = produtosUnicos();
-    const dosagens = new Set(prods.filter(p => edicao.keys.has(p.k)).map(p => p.dosagem));
-    const travada = dosagens.size ? [...dosagens][0] : null;
+    const marcados = prods.filter(p => edicao.keys.has(p.k));
+    const dosagens = new Set(marcados.map(p => p.dosagem)), unidades = new Set(marcados.map(p => p.unidade));
+    const travada = dosagens.size ? [...dosagens][0] : null, travadaU = unidades.size ? [...unidades][0] : null;
+    const rotVar = pf.variante ? pf.variante.rotulo.toLowerCase() : 'variação';
     const linhas = prods.map(p => {
       const outro = p.itens.find(i => i.grupoId && i.grupoId !== edicao.id);
       const gOutro = outro ? dados.grupos.find(g => g.id === outro.grupoId) : null;
       const marcado = edicao.keys.has(p.k);
-      const bloq = !marcado && ((travada && p.dosagem !== travada) || gOutro);
-      const motivo = gOutro ? ` — já está em "${esc(gOutro.nome)}"` : (bloq ? ' — dosagem diferente' : '');
+      const difDose = travada !== null && p.dosagem !== travada, difUn = travadaU !== null && p.unidade !== travadaU;
+      const bloq = !marcado && (difDose || difUn || gOutro);
+      const motivo = gOutro ? ` — já está em "${esc(gOutro.nome)}"` : (bloq ? (difDose ? ` — ${esc(rotVar)} diferente` : ' — unidade diferente') : '');
+      const tams = p.itens.map(i => Number(i.qtd)).sort((a, b) => a - b).map(fmtQtd).join(' e ');
       return `<label class="${bloq ? 'bloq' : ''}"><input type="checkbox" data-k="${esc(p.k)}" ${marcado ? 'checked' : ''} ${bloq ? 'disabled' : ''}>
-        <span>${esc(p.nome)}${etiqueta(p.itens[0])} <span class="sub">${esc(p.dosagem)} · ${p.itens.map(i => i.qtd).sort((a, b) => a - b).join(' e ')} cp${motivo}</span></span></label>`;
+        <span>${esc(p.nome)}${etiqueta(p.itens[0])} <span class="sub">${esc([p.dosagem, tams + ' ' + unid(p.unidade).abr].filter(Boolean).join(' · '))}${motivo}</span></span></label>`;
     }).join('');
     return `<h2>${edicao.id ? 'Editar grupo' : 'Novo grupo'}</h2>
-      <div class="campo"><label for="gnome">Nome do grupo</label><input type="text" id="gnome" value="${esc(edicao.nome)}" placeholder="Ex.: Rosuvastatina + Ezetimiba 20/10"></div>
-      <p class="nota">Marque os remédios equivalentes. Só é possível juntar remédios com a mesma dosagem.</p>
+      <div class="campo"><label for="gnome">Nome do grupo</label><input type="text" id="gnome" value="${esc(edicao.nome)}" placeholder="Ex.: ${esc(pf.exGrupo)}"></div>
+      <p class="nota">Marque os itens equivalentes. Só é possível juntar itens com ${pf.variante ? 'a mesma ' + esc(rotVar) + ' e ' : ''}a mesma unidade de medida.</p>
       <div class="lista">${linhas}</div>
       <div class="acoes"><button class="btn pri" id="gsalvar">Salvar grupo</button><button class="btn" id="gcancelar">Cancelar</button></div>
       <p class="aviso" id="gerro" hidden></p>`;
@@ -628,29 +732,51 @@ function telaGrupos() {
     return `<div class="card gl"><div><strong>${esc(g.nome)}</strong><div class="sub">${esc(nomes) || 'sem itens'}</div></div>
       <div class="acoes" style="margin:0"><button class="btn pq" data-ed="${esc(g.id)}">Editar</button><button class="btn pq perigo" data-rm="${esc(g.id)}">Excluir</button></div></div>`;
   }).join('');
-  return `<h2>Grupos de remédios equivalentes</h2>
-    <p class="nota">Remédios fora de um grupo são comparados só entre suas próprias embalagens (30 e 60, por exemplo).</p>
+  return `<h2>Grupos de ${esc(pf.produtos)} equivalentes</h2>
+    <p class="nota">Itens fora de um grupo são comparados só entre suas próprias embalagens (${esc(pf.exEmbGrupo)}, por exemplo).</p>
     ${l || '<div class="vazio">Nenhum grupo ainda.</div>'}
     <div class="acoes"><button class="btn pri" id="gnovo">Novo grupo</button></div>`;
 }
 
 function telaCadastros() {
+  const pf = P(), un = pf.unidades;
+  const colsHtml = colecoes.map(c => {
+    const p = perfilDe(c), n = tudo.itens.filter(i => (i.colecaoId || COL_PADRAO.id) === c.id).length;
+    return `<div class="card gl"><div><strong>${esc(p.icone)} ${esc(c.nome)}</strong> <span class="sub">${p.nome !== c.nome ? esc(p.nome) + ' · ' : ''}${n} ${n === 1 ? 'item' : 'itens'}${c.id === colId ? ' · em uso' : ''}</span></div>
+      <div class="acoes" style="margin:0"><button class="btn pq" data-rncol="${esc(c.id)}">Renomear</button><button class="btn pq perigo" data-rmcol="${esc(c.id)}">Excluir</button></div></div>`;
+  }).join('');
+  const tipos = Object.keys(PERFIS).map(k => `<option value="${k}">${esc(PERFIS[k].icone + ' ' + PERFIS[k].nome)}</option>`).join('');
+  const checks = Object.keys(UNID).map(u => `<label class="se"><input type="checkbox" class="ncuni" value="${u}" ${['unidade', 'kg', 'litro'].includes(u) ? 'checked' : ''}> ${esc(UNID[u].pl)} (${esc(UNID[u].abr)})</label>`).join('');
   const lojas = dados.lojas.map(l => `<div class="card gl"><strong>${esc(l.nome)}</strong><button class="btn pq perigo" data-rmloja="${esc(l.id)}">Excluir</button></div>`).join('');
   const itens = [...dados.itens].sort((a, b) => cmp(a.nome, b.nome) || a.qtd - b.qtd).map(i =>
-    `<div class="card gl"><div><strong>${esc(i.nome)}</strong> <span class="sub">${esc(i.dosagem)} · ${i.qtd} ${esc(i.unidade)}s</span>${etiqueta(i)}</div><div class="acoes" style="margin:0">${i.generico ? `<button class="btn pq" data-orig="${esc(i.id)}">Nome original</button>` : ''}<button class="btn pq" data-gen="${esc(i.id)}">${i.generico ? 'Tirar selo genérico' : 'Marcar genérico'}</button><button class="btn pq perigo" data-rmitem="${esc(i.id)}">Excluir</button></div></div>`).join('');
-  return `<h2>Lojas</h2>${lojas || '<div class="vazio">Nenhuma loja.</div>'}
+    `<div class="card gl"><div><strong>${esc(i.nome)}</strong> <span class="sub">${esc([i.dosagem, qtdLongo(i)].filter(Boolean).join(' · '))}</span>${etiqueta(i)}</div><div class="acoes" style="margin:0">${pf.similar ? `${i.generico ? `<button class="btn pq" data-orig="${esc(i.id)}">Nome original</button>` : ''}<button class="btn pq" data-gen="${esc(i.id)}">${i.generico ? 'Tirar selo genérico' : 'Marcar genérico'}</button>` : ''}<button class="btn pq perigo" data-rmitem="${esc(i.id)}">Excluir</button></div></div>`).join('');
+  const colunas = 3 + (pf.variante ? 1 : 0) + (un.length > 1 ? 1 : 0) - 1;
+  return `<h2>Coleções</h2>
+    <p class="nota">Cada coleção é uma lista separada de lojas, produtos e preços, com os nomes e as unidades do seu tipo de produto (remédios em comprimidos, tinta em litros, ração em quilos…). Quem usa o app escolhe a coleção no topo da tela.</p>
+    ${colsHtml}
+    <div class="campo"><label for="ncnome">Nova coleção</label><input type="text" id="ncnome" placeholder="Ex.: Material da oficina">
+      <label for="nctipo">Tipo de produto</label><select id="nctipo">${tipos}</select><p class="nota" id="ncdesc">${esc(PERFIS.remedios.desc)}</p>
+      <div id="ncpers" hidden>
+        <div class="dois t3"><div><label for="ncprod">Nome do produto (singular)</label><input type="text" id="ncprod" placeholder="Ex.: peça"></div>
+        <div><label for="ncprods">No plural</label><input type="text" id="ncprods" placeholder="Ex.: peças"></div>
+        <div><label for="ncvar">Variação (opcional)</label><input type="text" id="ncvar" placeholder="Ex.: Tamanho"></div></div>
+        <p class="nota" style="margin-bottom:.3rem">Unidades de medida que podem ser usadas:</p><div class="uns">${checks}</div>
+      </div>
+      <div class="acoes"><button class="btn pri" id="ncadd">Criar coleção</button></div></div>
+    <h2 style="margin-top:1.6rem">Lojas</h2>${lojas || '<div class="vazio">Nenhuma loja.</div>'}
     <div class="campo"><label for="nloja">Nova loja</label><div class="acoes" style="margin:0"><input type="text" id="nloja" placeholder="Nome da loja" style="flex:1"><button class="btn pri" id="addloja">Adicionar</button></div></div>
-    <h2 style="margin-top:1.6rem">Remédios (itens)</h2>
-    <div class="campo"><div class="dois"><div><label for="inome">Nome</label><input type="text" id="inome" placeholder="Ex.: Concor"></div>
-      <div><label for="idose">Dosagem</label><input type="text" id="idose" placeholder="Ex.: 2,5"></div>
-      <div><label for="iqtd">Qtd (cp)</label><input type="number" id="iqtd" min="1" step="1" placeholder="30"></div>
+    <h2 style="margin-top:1.6rem">${esc(pf.Produtos)} (itens)</h2>
+    <div class="campo"><div class="dois d${colunas + 1}"><div><label for="inome">Nome</label><input type="text" id="inome" placeholder="Ex.: ${esc(pf.exNome)}"></div>
+      ${pf.variante ? `<div><label for="idose">${esc(pf.variante.rotulo)}${pf.variante.obrig ? '' : ' (opcional)'}</label><input type="text" id="idose" placeholder="${pf.variante.ex ? 'Ex.: ' + esc(pf.variante.ex) : ''}"></div>` : ''}
+      <div><label for="iqtd">${un.length === 1 ? 'Qtd (' + esc(unid(un[0]).abr) + ')' : 'Quantidade'}</label><input type="text" inputmode="decimal" id="iqtd" placeholder="${esc(pf.exQtd)}"></div>
+      ${un.length > 1 ? `<div><label for="iuni">Unidade</label><select id="iuni">${un.map(u => `<option value="${u}">${esc(unid(u).abr)} (${esc(unid(u).pl)})</option>`).join('')}</select></div>` : ''}
       <button class="btn pri" id="additem">Adicionar</button></div>
-      <label class="se" style="margin-top:.5rem"><input type="checkbox" id="igen"> É um medicamento genérico (use o nome da substância, ex.: Hemifumarato de Bisoprolol)</label>
-      <div style="margin-top:.5rem"><label for="iorig">Nome original, se for genérico (marca de referência)</label><input type="text" id="iorig" placeholder="Ex.: Concor"></div></div>
-    <p class="nota">Cada embalagem (30, 60…) é um item separado. Depois de adicionar, lance os preços na aba Lançar.</p>
+      ${pf.similar ? `<label class="se" style="margin-top:.5rem"><input type="checkbox" id="igen"> É um medicamento genérico (use o nome da substância, ex.: Hemifumarato de Bisoprolol)</label>
+      <div style="margin-top:.5rem"><label for="iorig">Nome original, se for genérico (marca de referência)</label><input type="text" id="iorig" placeholder="Ex.: Concor"></div>` : ''}</div>
+    <p class="nota">Cada embalagem (${esc(pf.exEmb)}) é um item separado. Depois de adicionar, lance os preços na aba Lançar.</p>
     ${itens || '<div class="vazio">Nenhum item.</div>'}
     <h2 style="margin-top:1.6rem">Cópia de segurança</h2>
-    <p class="nota">Baixe uma cópia dos seus dados para guardar no computador. A planilha (CSV) abre no Excel e traz todo o histórico de preços. A cópia completa (JSON) guarda lojas, itens, grupos e histórico, e serve para restaurar os dados se algo der errado.</p>
+    <p class="nota">Baixe uma cópia dos seus dados para guardar no computador. A planilha (CSV) abre no Excel e traz todo o histórico de preços de todas as coleções. A cópia completa (JSON) guarda coleções, lojas, itens, grupos e histórico, e serve para restaurar os dados se algo der errado.</p>
     <div class="acoes"><button class="btn" id="bkcsv">Baixar histórico de preços (planilha CSV)</button><button class="btn" id="bkjson">Baixar cópia completa (JSON)</button></div>`;
 }
 
@@ -680,7 +806,9 @@ function abasDisponiveis() {
   return a;
 }
 function render() {
-  const app = $('#app'), abas = $('#abas'), usr = $('#usuario'), faixa = $('#aviso-geral');
+  const app = $('#app'), abas = $('#abas'), usr = $('#usuario'), faixa = $('#aviso-geral'), cb = $('#colbar');
+  cb.hidden = true; cb.innerHTML = '';
+  const nr = $('#nota-rodape'); if (nr) nr.textContent = papel ? P().nota : PERFIS.remedios.nota;
   if (!sessao) {
     abas.innerHTML = ''; usr.innerHTML = ''; faixa.hidden = true;
     app.innerHTML = telaLogin(); ligar(); return;
@@ -695,6 +823,7 @@ function render() {
   const disp = abasDisponiveis();
   if (!disp.some(a => a[0] === view) && !['historico', 'senha'].includes(view)) view = 'comparador';
   abas.innerHTML = disp.map(([v, t]) => `<button data-view="${v}" class="${v === view ? 'ativa' : ''}">${t}</button>`).join('');
+  if (colecoes.length > 1) { cb.hidden = false; cb.innerHTML = `<label for="colsel">Coleção</label><select id="colsel">${colecoes.map(c => `<option value="${esc(c.id)}" ${c.id === colId ? 'selected' : ''}>${esc(perfilDe(c).icone)} ${esc(c.nome)}</option>`).join('')}</select><span class="sub">${esc(P().nome)}</span>`; }
   app.innerHTML = view === 'comparador' ? telaComparador() : view === 'lancar' ? telaLancar() : view === 'pesquisar' ? telaPesquisar() : view === 'painel' ? telaPainel() : view === 'grupos' ? telaGrupos() : view === 'historico' && hist ? telaHistorico() : view === 'senha' ? telaSenha() : view === 'importar' ? telaImportar() : telaCadastros();
   ligar();
   if (view === 'painel' && painelHist === null && !painelCarregando) carregarPainel();
@@ -721,6 +850,7 @@ function ligar() {
     catch (e) { er.textContent = e.message; er.hidden = false; b.disabled = false; b.textContent = 'Entrar'; }
   });
   const sr = el('#sair'); if (sr) sr.onclick = sair;
+  const cs = el('#colsel'); if (cs) cs.onchange = e => trocarColecao(e.target.value);
   const rd = el('#reiniciar'); if (rd) rd.onclick = () => location.reload();
   const ts = el('#trocasenha'); if (ts) ts.onclick = () => { view = 'senha'; render(); };
   const es = el('#esqueci'); if (es) es.onclick = () => { modoLogin = 'recuperar'; msgLogin = ''; render(); };
@@ -819,7 +949,7 @@ function ligar() {
   });
   document.querySelectorAll('[data-rm]').forEach(b => b.onclick = async () => {
     const g = dados.grupos.find(x => x.id === b.dataset.rm);
-    if (!confirm(`Excluir o grupo "${g.nome}"? Os remédios voltam a ser comparados separadamente.`)) return;
+    if (!confirm(`Excluir o grupo "${g.nome}"? Os itens voltam a ser comparados separadamente.`)) return;
     if (await acao(() => rest('DELETE', 'grupos', { query: `?id=eq.${encodeURIComponent(g.id)}` }), 'Grupo excluído.')) await carregar();
   });
   const gn = el('#gnome'); if (gn) gn.addEventListener('input', e => { edicao.nome = e.target.value; });
@@ -830,7 +960,7 @@ function ligar() {
   /* cadastros */
   const al = el('#addloja'); if (al) al.onclick = async () => {
     const nome = el('#nloja').value.trim(); if (!nome) return avisar('Digite o nome da loja.', true);
-    if (await acao(() => rest('POST', 'lojas', { corpo: { nome } }), 'Loja adicionada.')) await carregar();
+    if (await acao(() => rest('POST', 'lojas', { corpo: { nome, colecao_id: colId } }), 'Loja adicionada.')) await carregar();
   };
   document.querySelectorAll('[data-rmloja]').forEach(b => b.onclick = async () => {
     const l = lojaPorId(b.dataset.rmloja);
@@ -838,9 +968,12 @@ function ligar() {
     if (await acao(() => rest('DELETE', 'lojas', { query: `?id=eq.${encodeURIComponent(l.id)}` }), 'Loja excluída.')) await carregar();
   });
   const ai = el('#additem'); if (ai) ai.onclick = async () => {
-    const nome = el('#inome').value.trim(), dosagem = el('#idose').value.trim(), qtd = parseInt(el('#iqtd').value, 10);
-    if (!nome || !dosagem || !(qtd > 0)) return avisar('Preencha nome, dosagem e quantidade.', true);
-    if (await acao(() => rest('POST', 'itens', { corpo: { nome, dosagem, qtd, generico: el('#igen').checked, nome_original: el('#igen').checked ? (el('#iorig').value.trim() || null) : null } }), 'Item adicionado.')) await carregar();
+    const pf = P(), v = pf.variante;
+    const nome = el('#inome').value.trim(), dosagem = el('#idose') ? el('#idose').value.trim() : '', qtd = lerQtd(el('#iqtd').value);
+    const unidade = el('#iuni') ? el('#iuni').value : pf.unidades[0], gen = !!(el('#igen') && el('#igen').checked);
+    if (!nome || (v && v.obrig && !dosagem) || !(qtd > 0)) return avisar(`Preencha nome, ${v && v.obrig ? v.rotulo.toLowerCase() + ' e ' : ''}quantidade.`, true);
+    if (qtd > 100000) return avisar('Quantidade muito grande. Confira o valor e a unidade.', true);
+    if (await acao(() => rest('POST', 'itens', { corpo: { nome, dosagem, qtd, unidade, colecao_id: colId, generico: gen, nome_original: gen ? (el('#iorig').value.trim() || null) : null } }), 'Item adicionado.')) await carregar();
   };
   document.querySelectorAll('[data-gen]').forEach(b => b.onclick = async () => {
     const i = dados.itens.find(x => x.id === b.dataset.gen);
@@ -857,6 +990,42 @@ function ligar() {
     const o = prompt(`Nome original (marca) de "${i.nome}":`, i.nomeOriginal || '');
     if (o === null) return;
     if (await acao(() => rest('PATCH', 'itens', { query: `?id=eq.${encodeURIComponent(i.id)}`, corpo: { nome_original: o.trim() || null } }), 'Nome original salvo.')) await carregar();
+  });
+  /* coleções */
+  const nt = el('#nctipo');
+  if (nt) nt.onchange = () => { el('#ncdesc').textContent = PERFIS[nt.value].desc; el('#ncpers').hidden = nt.value !== 'personalizado'; };
+  const nca = el('#ncadd'); if (nca) nca.onclick = async () => {
+    const nome = el('#ncnome').value.trim(), perfil = el('#nctipo').value;
+    if (!nome) return avisar('Dê um nome à coleção.', true);
+    if (colecoes.some(c => norm(c.nome) === norm(nome))) return avisar('Já existe uma coleção com esse nome.', true);
+    let rotulos = {};
+    if (perfil === 'personalizado') {
+      const produto = el('#ncprod').value.trim(), produtos = el('#ncprods').value.trim(), variante = el('#ncvar').value.trim();
+      const unidades = [...document.querySelectorAll('.ncuni:checked')].map(c => c.value);
+      if (!produto || !produtos) return avisar('Informe o nome do produto no singular e no plural.', true);
+      if (!unidades.length) return avisar('Marque pelo menos uma unidade de medida.', true);
+      rotulos = { produto, produtos, variante: variante || null, unidades };
+    }
+    let novo = null;
+    if (await acao(async () => { const r = await rest('POST', 'colecoes', { corpo: { nome, perfil, rotulos }, retornar: true }); novo = r && r[0]; }, 'Coleção criada.')) {
+      if (novo) { colId = novo.id; gravarJSON(CLKEY, colId); view = 'cadastros'; }
+      await carregar();
+    }
+  };
+  document.querySelectorAll('[data-rncol]').forEach(b => b.onclick = async () => {
+    const c = colecoes.find(x => x.id === b.dataset.rncol);
+    const n = prompt('Novo nome da coleção:', c.nome); if (n === null) return;
+    const nome = n.trim(); if (!nome || nome === c.nome) return;
+    if (colecoes.some(x => x.id !== c.id && norm(x.nome) === norm(nome))) return avisar('Já existe uma coleção com esse nome.', true);
+    if (await acao(() => rest('PATCH', 'colecoes', { query: `?id=eq.${encodeURIComponent(c.id)}`, corpo: { nome } }), 'Coleção renomeada.')) await carregar();
+  });
+  document.querySelectorAll('[data-rmcol]').forEach(b => b.onclick = async () => {
+    const c = colecoes.find(x => x.id === b.dataset.rmcol);
+    if (colecoes.length < 2) return avisar('O app precisa de pelo menos uma coleção.', true);
+    const ni = tudo.itens.filter(i => (i.colecaoId || COL_PADRAO.id) === c.id), nl = tudo.lojas.filter(l => (l.colecaoId || COL_PADRAO.id) === c.id).length;
+    const ids = new Set(ni.map(i => i.id)), np = tudo.precos.filter(p => ids.has(p.itemId)).length;
+    if (!confirm(`Excluir a coleção "${c.nome}" com ${nl} loja${nl === 1 ? '' : 's'}, ${ni.length} ite${ni.length === 1 ? 'm' : 'ns'} e ${np} preço${np === 1 ? '' : 's'} atuais, mais todo o histórico? Não dá para desfazer.\n\nDica: baixe uma cópia completa (JSON) antes.`)) return;
+    if (await acao(() => rest('DELETE', 'colecoes', { query: `?id=eq.${encodeURIComponent(c.id)}` }), 'Coleção excluída.')) { if (colId === c.id) { colId = ''; } await carregar(); }
   });
   document.querySelectorAll('[data-rmitem]').forEach(b => b.onclick = async () => {
     const i = dados.itens.find(x => x.id === b.dataset.rmitem);
@@ -885,10 +1054,10 @@ async function salvarLancamentos() {
       let qp = null, vp = null;
       if (pq || pv) {
         qp = parseInt(pq, 10); vp = lerValor(pv || '');
-        if (!(qp >= 2) || !(vp > 0) || vp >= v) return avisar(`Promoção inválida em "${rotuloItem(dados.itens.find(i => i.id === id))}": informe a quantidade (2 ou mais) e o preço de cada caixa, menor que o preço normal.`, true);
+        if (!(qp >= 2) || !(vp > 0) || vp >= v) return avisar(`Promoção inválida em "${rotuloItem(dados.itens.find(i => i.id === id))}": informe a quantidade (2 ou mais) e o preço de cada ${P().emb}, menor que o preço normal.`, true);
       }
       linhas.push({ ...base, valor: v, status: 'ok', qtd_promo: qp, valor_promo: vp });
-    } else if (pq || pv) return avisar('Há promoção preenchida sem o preço normal. Preencha também o preço da caixa.', true);
+    } else if (pq || pv) return avisar(`Há promoção preenchida sem o preço normal. Preencha também o preço da ${P().emb}.`, true);
   }
   if (!linhas.length) return avisar('Nenhum preço preenchido.', true);
   const btn = $('#lancsalvar'); btn.disabled = true; btn.textContent = 'Salvando…';
@@ -901,12 +1070,12 @@ async function salvarGrupo() {
   const nome = edicao.nome.trim();
   if (!nome) return erro('Dê um nome ao grupo.');
   if (dados.grupos.some(g => g.id !== edicao.id && g.nome.toLowerCase() === nome.toLowerCase())) return erro('Já existe um grupo com esse nome.');
-  if (edicao.keys.size < 2) return erro('Marque pelo menos dois remédios equivalentes.');
+  if (edicao.keys.size < 2) return erro('Marque pelo menos dois itens equivalentes.');
   const sv = $('#gsalvar'); sv.disabled = true;
   const ok = await acao(async () => {
     let id = edicao.id;
     if (id) await rest('PATCH', 'grupos', { query: `?id=eq.${encodeURIComponent(id)}`, corpo: { nome } });
-    else { const r = await rest('POST', 'grupos', { corpo: { nome }, retornar: true }); id = r[0].id; }
+    else { const r = await rest('POST', 'grupos', { corpo: { nome, colecao_id: colId }, retornar: true }); id = r[0].id; }
     const selecionados = dados.itens.filter(i => edicao.keys.has(chaveProduto(i))).map(i => i.id);
     const remover = dados.itens.filter(i => i.grupoId === id && !edicao.keys.has(chaveProduto(i))).map(i => i.id);
     if (remover.length) await rest('PATCH', 'itens', { query: `?id=in.${lista(remover)}`, corpo: { grupo_id: null } });

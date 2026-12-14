@@ -1,6 +1,6 @@
 # Pesquisa de Preços
 
-App web (PWA) que mostra **qual loja está com o menor preço** de cada produto, comparando sempre o **preço por unidade** (por comprimido, no caso dos remédios). Criado pela [ESG Serviços Técnicos](https://opusvix.github.io/esg/) para uso familiar e pensado para servir a qualquer produto vendido em embalagens de tamanhos diferentes.
+App web (PWA) que mostra **qual loja está com o menor preço** de cada produto, comparando sempre o **preço por unidade** (por comprimido, quilo, litro, metro ou peça). Criado pela [ESG Serviços Técnicos](https://opusvix.github.io/esg/) para uso familiar, e **formatado do seu jeito**: cada *coleção* escolhe o tipo de produto (remédios, material de construção, pet, casa e limpeza ou um tipo personalizado), e o app inteiro passa a falar a língua dele, com os nomes, os campos e as unidades certos.
 
 | | |
 |---|---|
@@ -10,14 +10,19 @@ App web (PWA) que mostra **qual loja está com o menor preço** de cada produto,
 
 ![Comparador do Pesquisa de Preços](manual/img/comparador.webp)
 
+*A mesma ferramenta numa coleção de material de oficina (preço por m², kg, un e L):*
+
+![Comparador na coleção Oficina de marcenaria](manual/img/oficina.webp)
+
 ## O que o app faz
 
-- **Comparador:** melhor preço por comprimido de cada produto ou grupo, com ranking por loja, promoções do tipo *leve mais, pague menos* e histórico de cada item.
+- **Coleções:** listas separadas de lojas, produtos e preços, cada uma com seu tipo de produto. Cinco tipos prontos (remédios, construção e oficina, pet, casa e limpeza, personalizado) e unidades de medida por item (comprimido, kg, litro, metro, m², unidade), com quantidades fracionadas como 0,9 L.
+- **Comparador:** melhor preço por unidade de cada produto ou grupo, com ranking por loja, promoções do tipo *leve mais, pague menos* e histórico de cada item.
 - **Grupos de equivalência:** reúne marca e genérico (com selo *Genérico de…* e nome original) e compara o grupo inteiro.
 - **Painel:** quem vence mais, quanto cada loja custa a mais, onde a escolha da loja mais compensa e a evolução dos preços no tempo.
 - **Pesquisar:** mostra o que está desatualizado e ajuda a planejar a próxima pesquisa de preços.
 - **Lançar e Importar:** registro manual por loja ou em lote (texto com colunas separadas por `;`), com conferência antes de gravar.
-- **Cópia de segurança:** histórico em planilha (CSV) e cópia completa (JSON).
+- **Cópia de segurança:** histórico em planilha (CSV, com unidade e coleção) e cópia completa (JSON).
 - **Sinais de qualidade:** preço mais de 30% fora da mediana (⚠), preço com mais de 90 dias (desatualizado) e *sem estoque*.
 - Instalável no computador e no celular; mostra os últimos dados quando está sem internet.
 
@@ -27,7 +32,7 @@ Só o **preço de prateleira** é comparado (sem frete, cupom ou fidelidade). A 
 
 | Perfil | Pode |
 |---|---|
-| **Chave** | Tudo: importar, criar grupos, cadastrar lojas e itens, baixar cópias de segurança. |
+| **Chave** | Tudo: criar coleções, importar, criar grupos, cadastrar lojas e itens, baixar cópias de segurança. |
 | **Membro** | Consultar (Comparador, Painel, Pesquisar) e lançar preços. |
 
 Cada preço lançado guarda quem lançou e quando. O histórico nunca é sobrescrito: um novo preço entra como novo registro.
@@ -37,7 +42,8 @@ Cada preço lançado guarda quem lançou e quando. O histórico nunca é sobresc
 - HTML, CSS e JavaScript puros, **sem etapa de build**. Arquivos estáticos publicados no GitHub Pages.
 - Dados e login no [Supabase](https://supabase.com) (PostgreSQL com *Row Level Security*), chamado por `fetch` direto.
 - PWA: `manifest.json` e *service worker* (rede primeiro, para as atualizações chegarem logo).
-- Métrica central: **valor da caixa ÷ quantidade**. O vencedor é o menor preço por unidade do grupo ou do produto.
+- Coleções: lojas, grupos e itens pertencem a uma coleção; o *perfil* da coleção (em `app.js`) define os textos e as unidades. Trocar de coleção só filtra os dados na tela.
+- Métrica central: **valor da embalagem ÷ quantidade**. O vencedor é o menor preço por unidade do grupo ou do produto.
 
 ```
 index.html, app.js, styles.css, sw.js, manifest.json   app oficial (PWA)

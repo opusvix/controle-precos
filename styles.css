@@ -144,3 +144,12 @@ td.pi.nd span{font-style:italic}
 .demo-faixa a{color:inherit;font-weight:600}
 .campo>.dois>div,.campo>div:not(.dois):not(.acoes){display:grid;gap:.3rem;min-width:0}
 .campo .dois input,.campo #iorig{width:100%;min-width:0;box-sizing:border-box}
+
+/* v13: coleções */
+.colbar{display:flex;align-items:center;gap:.5rem;padding:.35rem 0 .45rem;font-size:.82rem;color:var(--mut)}
+.colbar select{padding:.35rem .6rem;font:inherit;border:1px solid var(--bd);border-radius:9px;background:var(--bg);color:var(--txt);max-width:60%}
+@media (min-width:561px){.dois.d3{grid-template-columns:1fr 6rem auto}.dois.d5{grid-template-columns:1fr 1fr 6rem 7.5rem auto}.dois.t3{grid-template-columns:1fr 1fr 1fr}}
+.dois.t3{margin-bottom:.4rem}
+.uns{display:flex;flex-wrap:wrap;gap:.3rem .9rem;margin-bottom:.5rem}
+.campo select#nctipo{max-width:100%}
+@media (max-width:560px){.colbar .sub{display:none}.colbar select{max-width:100%;flex:1}}
