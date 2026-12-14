@@ -265,6 +265,59 @@ function telaComparador() {
     ${l.map(cartao).join('') || '<div class="vazio">Nada encontrado.</div>'}`;
 }
 
+/* ---------- pesquisar hoje ---------- */
+const PKEY = 'controleprecos.pesq.v1';
+let pesqSel = new Set((lerJSON(PKEY) || {}).sel || []);
+let pesqBusca = '';
+const salvarPesq = () => gravarJSON(PKEY, { sel: [...pesqSel] });
+function idadeComp(c) {
+  let maior = null, sem = 0, total = 0;
+  for (const it of c.itens) for (const l of dados.lojas) {
+    total++;
+    const p = precoAtual(it.id, l.id);
+    if (!p) { sem++; continue; }
+    const d = diasDesde(p.em);
+    if (maior === null || d > maior) maior = d;
+  }
+  return { maior, sem, total };
+}
+function idadeCelula(p) {
+  if (!p) return '<td class="pi nd" title="Nunca pesquisado nesta loja"><span>sem preço</span></td>';
+  const d = diasDesde(p.em);
+  const cls = d > DIAS_VELHO ? 'velho' : d === 0 ? 'novo' : 'ok';
+  const txt = d === 0 ? 'hoje' : d === 1 ? 'ontem' : `há ${d} dias`;
+  const val = p.status === 'sem_estoque' ? 'sem estoque' : brl.format(p.valor);
+  return `<td class="pi ${cls}" title="Lançado em ${esc(dataCurta(p.em))}"><span>${esc(val)}</span><small>${txt}</small></td>`;
+}
+function telaPesquisar() {
+  const todos = comparaveis();
+  if (!dados.lojas.length || !todos.length) return '<div class="vazio">Cadastre lojas e remédios primeiro.</div>';
+  for (const id of [...pesqSel]) if (!todos.some(c => c.id === id)) pesqSel.delete(id);
+  const q = norm(pesqBusca);
+  const lista = q ? todos.filter(c => norm(c.nome + ' ' + c.itens.map(i => i.nome).join(' ')).includes(q)) : todos;
+  const linhas = lista.map(c => {
+    const a = idadeComp(c);
+    const info = a.maior === null ? 'nenhum preço lançado' : `mais antigo: ${a.maior === 0 ? 'hoje' : 'há ' + a.maior + ' dias'}${a.sem ? ' · ' + a.sem + ' sem preço' : ''}`;
+    const alerta = a.maior === null || a.maior > DIAS_VELHO || a.sem ? ' prec' : '';
+    return `<label class="psel${alerta}"><input type="checkbox" class="pck" data-id="${esc(c.id)}" ${pesqSel.has(c.id) ? 'checked' : ''}><span><strong>${esc(c.nome)}</strong><small>${esc(info)}</small></span></label>`;
+  }).join('');
+  const lojasOrd = dados.lojas;
+  const escolhidos = todos.filter(c => pesqSel.has(c.id));
+  const blocos = escolhidos.map(c => {
+    const itens = [...c.itens].sort((x, y) => cmp(x.nome, y.nome) || x.qtd - y.qtd);
+    return `<div class="card pbloco"><h3>${esc(c.nome)}</h3><div class="tw"><table><thead><tr><th>Item</th>${lojasOrd.map(l => `<th>${esc(l.nome)}</th>`).join('')}</tr></thead><tbody>
+      ${itens.map(it => `<tr><td>${esc(it.nome)} ${esc(it.dosagem)}${etiqueta(it)}<small>${it.qtd} comprimidos</small></td>${lojasOrd.map(l => idadeCelula(precoAtual(it.id, l.id))).join('')}</tr>`).join('')}
+      </tbody></table></div></div>`;
+  }).join('');
+  const lancar = escolhidos.length ? `<div class="acoes plancar"><span class="sub">Já pesquisou? Lançar preços na loja:</span>${lojasOrd.map(l => `<button class="btn" data-plancar="${esc(l.id)}">${esc(l.nome)}</button>`).join('')}</div>` : '';
+  return `<h2>Pesquisar hoje</h2>
+    <p class="nota">Marque um ou mais remédios para pesquisar. Abaixo aparece, por loja, o preço atual e há quanto tempo ele foi lançado, para você ver o que falta conferir.</p>
+    <input class="busca" id="pbusca" type="search" placeholder="Filtrar a lista de remédios" value="${esc(pesqBusca)}" aria-label="Filtrar remédios">
+    <div class="acoes pacoes"><button class="btn" id="pantigos">Marcar os 5 mais desatualizados</button><button class="btn" id="pvis">Marcar todos da lista</button><button class="btn" id="plimpar">Limpar seleção</button><span class="sub">${pesqSel.size} selecionado${pesqSel.size === 1 ? '' : 's'}</span></div>
+    <div class="plista">${linhas || '<div class="vazio">Nada encontrado.</div>'}</div>
+    ${escolhidos.length ? `<h3 class="ptit">Lista para pesquisar</h3>${blocos}${lancar}<p class="nota">Verde: lançado hoje. Vermelho: mais de ${DIAS_VELHO} dias ou sem preço. A seleção fica guardada neste aparelho.</p>` : '<div class="vazio">Nenhum remédio marcado ainda.</div>'}`;
+}
+
 function telaLancar() {
   if (!dados.lojas.length) return '<div class="vazio">Nenhuma loja cadastrada ainda.</div>';
   const loja = dados.lojas.find(l => l.id === lancLoja);
@@ -497,7 +550,7 @@ function telaSemAcesso() {
 
 /* ---------- renderização ---------- */
 function abasDisponiveis() {
-  const a = [['comparador', 'Comparador'], ['lancar', 'Lançar']];
+  const a = [['comparador', 'Comparador'], ['pesquisar', 'Pesquisar'], ['lancar', 'Lançar']];
   if (papel === 'chave') a.push(['importar', 'Importar'], ['grupos', 'Grupos'], ['cadastros', 'Cadastros']);
   return a;
 }
@@ -516,7 +569,7 @@ function render() {
   const disp = abasDisponiveis();
   if (!disp.some(a => a[0] === view) && !['historico', 'senha'].includes(view)) view = 'comparador';
   abas.innerHTML = disp.map(([v, t]) => `<button data-view="${v}" class="${v === view ? 'ativa' : ''}">${t}</button>`).join('');
-  app.innerHTML = view === 'comparador' ? telaComparador() : view === 'lancar' ? telaLancar() : view === 'grupos' ? telaGrupos() : view === 'historico' && hist ? telaHistorico() : view === 'senha' ? telaSenha() : view === 'importar' ? telaImportar() : telaCadastros();
+  app.innerHTML = view === 'comparador' ? telaComparador() : view === 'lancar' ? telaLancar() : view === 'pesquisar' ? telaPesquisar() : view === 'grupos' ? telaGrupos() : view === 'historico' && hist ? telaHistorico() : view === 'senha' ? telaSenha() : view === 'importar' ? telaImportar() : telaCadastros();
   ligar();
 }
 
@@ -587,6 +640,28 @@ function ligar() {
     const n = el('#busca'); n.focus(); n.setSelectionRange(pos, pos);
   });
   document.querySelectorAll('details.card').forEach(d => d.addEventListener('toggle', () => { d.open ? abertos.add(d.dataset.id) : abertos.delete(d.dataset.id); }));
+
+  /* pesquisar */
+  const rerender = () => { const y = window.scrollY; render(); window.scrollTo(0, y); };
+  document.querySelectorAll('.pck').forEach(c => c.addEventListener('change', e => {
+    e.target.checked ? pesqSel.add(e.target.dataset.id) : pesqSel.delete(e.target.dataset.id); salvarPesq(); rerender();
+  }));
+  const pb = el('#pbusca');
+  if (pb) pb.addEventListener('input', e => {
+    pesqBusca = e.target.value; const pos = e.target.selectionStart; render();
+    const n = el('#pbusca'); n.focus(); n.setSelectionRange(pos, pos);
+  });
+  const pl = el('#plimpar'); if (pl) pl.onclick = () => { pesqSel.clear(); salvarPesq(); rerender(); };
+  const pv = el('#pvis'); if (pv) pv.onclick = () => {
+    const q = norm(pesqBusca);
+    comparaveis().filter(c => !q || norm(c.nome + ' ' + c.itens.map(i => i.nome).join(' ')).includes(q)).forEach(c => pesqSel.add(c.id));
+    salvarPesq(); rerender();
+  };
+  const pa = el('#pantigos'); if (pa) pa.onclick = () => {
+    const ord = comparaveis().map(c => { const a = idadeComp(c); return { c, k: (a.sem ? 100000 : 0) + (a.maior === null ? 0 : a.maior) }; }).sort((x, y) => y.k - x.k).slice(0, 5);
+    pesqSel = new Set(ord.map(o => o.c.id)); salvarPesq(); rerender();
+  };
+  document.querySelectorAll('[data-plancar]').forEach(b => b.onclick = () => { lancLoja = b.dataset.plancar; view = 'lancar'; window.scrollTo(0, 0); render(); });
 
   /* lançar */
   const ll = el('#lancloja'); if (ll) ll.onchange = e => { lancLoja = e.target.value; render(); };
