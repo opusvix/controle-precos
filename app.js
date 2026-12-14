@@ -154,7 +154,7 @@ async function carregar() {
       },
       em: new Date().toISOString()
     };
-    aplicar(c); offline = false;
+    aplicar(c); offline = false; painelHist = null;
     gravarJSON(CKEY, { ...c, uid: sessao.user.id });
   } catch (e) {
     if (e.auth) { carregando = false; render(); return; }
@@ -263,6 +263,80 @@ function telaComparador() {
   const l = q ? todos.filter(c => (c.nome + ' ' + c.itens.map(i => i.nome).join(' ')).toLowerCase().includes(q)) : todos;
   return `<input class="busca" id="busca" type="search" placeholder="Buscar remédio ou grupo" value="${esc(busca)}" aria-label="Buscar">
     ${l.map(cartao).join('') || '<div class="vazio">Nada encontrado.</div>'}`;
+}
+
+/* ---------- painel ---------- */
+let painelHist = null, painelCarregando = false, painelSel = '';
+const fmtUn = v => brl.format(v) + '/cp';
+async function carregarPainel() {
+  if (painelCarregando) return;
+  painelCarregando = true;
+  try { painelHist = await lerTudo('precos', 'lancado_em,id'); }
+  catch (e) { painelHist = []; if (e.auth) { render(); } avisar(e.rede ? 'Sem conexão: a evolução no tempo precisa de internet.' : e.message, true); }
+  painelCarregando = false; render();
+}
+function barraH(rotulo, sub, pctLargura, cor, valor) {
+  return `<div class="lin"><span class="nm">${esc(rotulo)}${sub ? `<small class="sub">${esc(sub)}</small>` : ''}</span><span class="trilho"><span class="barra" style="display:block;width:${Math.max(2, Math.min(100, pctLargura))}%;background:${cor}"></span></span><span class="vl">${esc(valor)}</span></div>`;
+}
+function serieComparavel(c) {
+  const idsQtd = new Map(c.itens.map(i => [i.id, i.qtd]));
+  const ev = (painelHist || []).filter(r => idsQtd.has(r.item_id) && r.status === 'ok' && Number(r.valor) > 0)
+    .map(r => ({ t: new Date(r.lancado_em), dia: new Date(r.lancado_em).toLocaleDateString('sv-SE'), loja: r.loja_id, item: r.item_id, un: Number(r.valor) / idsQtd.get(r.item_id) }))
+    .sort((a, b) => a.t - b.t);
+  const ult = new Map(), pts = [], vistos = new Set();
+  const dias = [...new Set(ev.map(e => e.dia))];
+  for (const d of dias) {
+    const hoje = ev.filter(e => e.dia === d);
+    for (const e of hoje) { if (!ult.has(e.loja)) ult.set(e.loja, new Map()); ult.get(e.loja).set(e.item, e.un); }
+    const t = new Date(d + 'T12:00:00').getTime();
+    for (const loja of new Set(hoje.map(e => e.loja))) pts.push({ t, v: Math.min(...ult.get(loja).values()), loja });
+  }
+  return pts;
+}
+function telaPainel() {
+  const todos = comparaveis();
+  if (!todos.length || !dados.lojas.length) return '<div class="vazio">Cadastre lojas e remédios primeiro.</div>';
+  const an = todos.map(c => ({ c, a: analisar(c) })).filter(x => x.a.ofertas.length);
+  const precosOk = dados.precos.filter(p => p.status === 'ok' && p.valor > 0);
+  const recentes = dados.precos.filter(p => diasDesde(p.em) <= 30).length;
+  const kpi = (n, t) => `<div class="kpi"><strong>${esc(n)}</strong><span>${esc(t)}</span></div>`;
+  const kpis = `<div class="kpis">${kpi(todos.length, 'remédios e grupos')}${kpi(dados.lojas.length, 'lojas')}${kpi(precosOk.length, 'preços ativos')}${kpi(dados.precos.length ? pct(recentes / dados.precos.length) : '—', 'atualizados em 30 dias')}</div>`;
+
+  const vit = new Map(dados.lojas.map(l => [l.id, 0]));
+  for (const x of an) if (x.a.venc) vit.set(x.a.venc.loja.id, (vit.get(x.a.venc.loja.id) || 0) + 1);
+  const maxV = Math.max(1, ...vit.values());
+  const venc = dados.lojas.map(l => ({ l, n: vit.get(l.id) || 0 })).sort((a, b) => b.n - a.n || cmp(a.l.nome, b.l.nome))
+    .map(o => barraH(o.l.nome, '', o.n / maxV * 100, corLoja(o.l.id), `${o.n} de ${an.length}`)).join('');
+
+  const idx = dados.lojas.map(l => {
+    const r = [];
+    for (const x of an) {
+      const minha = x.a.ofertas.filter(o => o.loja.id === l.id);
+      if (minha.length && x.a.venc) r.push(Math.min(...minha.map(o => o.unit)) / x.a.venc.unit - 1);
+    }
+    return { l, n: r.length, media: r.length ? r.reduce((p, q) => p + q, 0) / r.length : null };
+  }).filter(o => o.n).sort((a, b) => a.media - b.media);
+  const maxI = Math.max(0.01, ...idx.map(o => o.media));
+  const indice = idx.map(o => barraH(o.l.nome, `compara em ${o.n} ${o.n === 1 ? 'item' : 'itens'}`, o.media / maxI * 100, corLoja(o.l.id), o.media < 0.005 ? 'o mais barato' : '+' + pct(o.media))).join('');
+
+  const eco = an.filter(x => x.a.economia > 0).sort((a, b) => b.a.economia - a.a.economia);
+  const maxE = Math.max(0.01, ...eco.map(x => x.a.economia));
+  const economia = eco.map(x => barraH(x.c.nome, `${x.a.venc.loja.nome} ${fmtUn(x.a.venc.unit)} · pior ${fmtUn(x.a.pior.unit)}`, x.a.economia / maxE * 100, 'var(--pri)', pct(x.a.economia))).join('');
+
+  if (!painelSel || !todos.some(c => c.id === painelSel)) painelSel = (eco[0] ? eco[0].c : todos[0]).id;
+  const escolhido = todos.find(c => c.id === painelSel);
+  const opc = todos.map(c => `<option value="${esc(c.id)}" ${c.id === painelSel ? 'selected' : ''}>${esc(c.nome)}</option>`).join('');
+  let evolucao;
+  if (painelHist === null) evolucao = '<div class="vazio">Carregando histórico…</div>';
+  else {
+    const pts = serieComparavel(escolhido);
+    evolucao = graficoLinhas(pts, 'Evolução do menor preço por comprimido, por loja', 'Sem histórico para este remédio.', fmtUn);
+  }
+  return `<h2>Painel</h2>${kpis}
+    <div class="card pnl"><h3>Quem tem o melhor preço</h3><p class="nota">Em quantos remédios e grupos cada loja é a mais barata por comprimido hoje.</p><div class="rank">${venc}</div></div>
+    <div class="card pnl"><h3>Quanto cada loja custa a mais</h3><p class="nota">Média de quanto o melhor preço de cada loja fica acima do melhor preço do remédio. Quanto menor, melhor. Só entram os remédios em que a loja tem preço.</p><div class="rank">${indice || '<div class="sub">Sem dados.</div>'}</div></div>
+    <div class="card pnl"><h3>Onde escolher a loja mais compensa</h3><p class="nota">Economia ao comprar no melhor preço em vez do pior, por comprimido.</p><div class="rank">${economia || '<div class="sub">Nenhum remédio com mais de uma opção de preço.</div>'}</div></div>
+    <div class="card pnl"><h3>Evolução no tempo</h3><div class="campo"><label for="pnsel">Remédio ou grupo</label><select id="pnsel">${opc}</select></div><p class="nota">Menor preço por comprimido de cada loja a cada data de pesquisa. As linhas ganham forma conforme novas pesquisas forem lançadas.</p>${evolucao}</div>`;
 }
 
 /* ---------- pesquisar hoje ---------- */
@@ -396,14 +470,17 @@ async function abrirHistorico(itemId) {
 }
 function graficoHistorico(rows) {
   const pts = rows.filter(r => r.status === 'ok' && r.valor > 0).map(r => ({ t: new Date(r.lancado_em).getTime(), v: Number(r.valor), loja: r.loja_id }));
-  if (!pts.length) return '<div class="vazio">Sem preços lançados para este item.</div>';
-  const W = Math.max(320, Math.min(680, ((document.getElementById('app') || {}).clientWidth || 680) - 34)), H = 260, ml = 62, mr = 14, mt = 14, mb = 34;
+  return graficoLinhas(pts, 'Evolução do preço da caixa por loja', 'Sem preços lançados para este item.', brl.format);
+}
+function graficoLinhas(pts, aria, vazio, fmtV) {
+  if (!pts.length) return `<div class="vazio">${esc(vazio)}</div>`;
+  const W = Math.max(320, Math.min(680, ((document.getElementById('app') || {}).clientWidth || 680) - 34)), H = 260, ml = 62 + (fmtV === brl.format ? 0 : 22), mr = 14, mt = 14, mb = 34;
   const t0 = Math.min(...pts.map(p => p.t)), t1 = Math.max(...pts.map(p => p.t));
   let v0 = Math.min(...pts.map(p => p.v)), v1 = Math.max(...pts.map(p => p.v));
   const pad = (v1 - v0) * 0.15 || v1 * 0.1; v0 = Math.max(0, v0 - pad); v1 += pad;
   const x = t => t1 === t0 ? ml + (W - ml - mr) / 2 : ml + (t - t0) / (t1 - t0) * (W - ml - mr);
   const y = v => mt + (1 - (v - v0) / (v1 - v0)) * (H - mt - mb);
-  const grade = [0, 1, 2, 3].map(i => { const v = v0 + (v1 - v0) * i / 3; return `<line x1="${ml}" x2="${W - mr}" y1="${y(v)}" y2="${y(v)}" class="g-grade"/><text x="${ml - 8}" y="${y(v) + 4}" text-anchor="end" class="g-txt">${brl.format(v)}</text>`; }).join('');
+  const grade = [0, 1, 2, 3].map(i => { const v = v0 + (v1 - v0) * i / 3; return `<line x1="${ml}" x2="${W - mr}" y1="${y(v)}" y2="${y(v)}" class="g-grade"/><text x="${ml - 8}" y="${y(v) + 4}" text-anchor="end" class="g-txt">${fmtV(v)}</text>`; }).join('');
   const nx = t1 === t0 ? 1 : 4;
   const fmt = t => new Date(t).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', year: '2-digit' });
   const visto = new Set();
@@ -418,14 +495,14 @@ function graficoHistorico(rows) {
     const ps = pts.filter(p => p.loja === id), nome = (lojaPorId(id) || { nome: id }).nome, cor = corLoja(id);
     const linha = ps.length > 1 ? `<polyline fill="none" stroke="${cor}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" points="${ps.map(p => x(p.t).toFixed(1) + ',' + y(p.v).toFixed(1)).join(' ')}"/>` : '';
     const marcas = ps.map(p => {
-      const tip = `${nome} · ${brl.format(p.v)} · ${new Date(p.t).toLocaleDateString('pt-BR')}`;
+      const tip = `${nome} · ${fmtV(p.v)} · ${new Date(p.t).toLocaleDateString('pt-BR')}`;
       return `<g class="ponto" tabindex="0" data-tip="${esc(tip)}"><circle cx="${x(p.t).toFixed(1)}" cy="${y(p.v).toFixed(1)}" r="14" fill="transparent"/><circle cx="${x(p.t).toFixed(1)}" cy="${y(p.v).toFixed(1)}" r="5" fill="${cor}" class="g-anel"/></g>`;
     }).join('');
     return linha + marcas;
   }).join('');
   const legenda = lojas.map(id => `<span class="leg"><i style="background:${corLoja(id)}"></i>${esc((lojaPorId(id) || { nome: id }).nome)}</span>`).join('');
   const aviso = t1 === t0 ? '<p class="nota">Só há uma data de lançamento até agora. As linhas aparecem conforme novos preços forem lançados.</p>' : '';
-  return `<div class="legenda">${legenda}</div><div class="grafico"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Evolução do preço da caixa por loja">${grade}${eixoX}${series}</svg><div class="dica" id="dica" hidden></div></div>${aviso}`;
+  return `<div class="legenda">${legenda}</div><div class="grafico"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(aria)}">${grade}${eixoX}${series}</svg><div class="dica" id="dica" hidden></div></div>${aviso}`;
 }
 function telaHistorico() {
   const it = dados.itens.find(i => i.id === hist.itemId);
@@ -594,7 +671,7 @@ function telaSemAcesso() {
 
 /* ---------- renderização ---------- */
 function abasDisponiveis() {
-  const a = [['comparador', 'Comparador'], ['pesquisar', 'Pesquisar'], ['lancar', 'Lançar']];
+  const a = [['comparador', 'Comparador'], ['painel', 'Painel'], ['pesquisar', 'Pesquisar'], ['lancar', 'Lançar']];
   if (papel === 'chave') a.push(['importar', 'Importar'], ['grupos', 'Grupos'], ['cadastros', 'Cadastros']);
   return a;
 }
@@ -613,8 +690,9 @@ function render() {
   const disp = abasDisponiveis();
   if (!disp.some(a => a[0] === view) && !['historico', 'senha'].includes(view)) view = 'comparador';
   abas.innerHTML = disp.map(([v, t]) => `<button data-view="${v}" class="${v === view ? 'ativa' : ''}">${t}</button>`).join('');
-  app.innerHTML = view === 'comparador' ? telaComparador() : view === 'lancar' ? telaLancar() : view === 'pesquisar' ? telaPesquisar() : view === 'grupos' ? telaGrupos() : view === 'historico' && hist ? telaHistorico() : view === 'senha' ? telaSenha() : view === 'importar' ? telaImportar() : telaCadastros();
+  app.innerHTML = view === 'comparador' ? telaComparador() : view === 'lancar' ? telaLancar() : view === 'pesquisar' ? telaPesquisar() : view === 'painel' ? telaPainel() : view === 'grupos' ? telaGrupos() : view === 'historico' && hist ? telaHistorico() : view === 'senha' ? telaSenha() : view === 'importar' ? telaImportar() : telaCadastros();
   ligar();
+  if (view === 'painel' && painelHist === null && !painelCarregando) carregarPainel();
 }
 
 let toastT;
@@ -687,6 +765,8 @@ function ligar() {
 
   const bkc = el('#bkcsv'); if (bkc) bkc.onclick = () => baixarBackup('csv');
   const bkj = el('#bkjson'); if (bkj) bkj.onclick = () => baixarBackup('json');
+
+  const pn = el('#pnsel'); if (pn) pn.onchange = e => { painelSel = e.target.value; render(); };
 
   /* pesquisar */
   const rerender = () => { const y = window.scrollY; render(); window.scrollTo(0, y); };

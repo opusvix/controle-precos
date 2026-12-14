@@ -131,3 +131,11 @@ td.pi.novo small,td.pi.novo{color:#1b7f3b}
 td.pi.velho small,td.pi.nd,td.pi.velho{color:var(--dng)}
 td.pi.nd span{font-style:italic}
 .plancar{align-items:center;margin-top:.6rem;flex-wrap:wrap}
+
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:.6rem;margin:.6rem 0 1rem}
+.kpi{border:1px solid var(--bd);border-radius:12px;background:var(--card);padding:.7rem .8rem}
+.kpi strong{display:block;font-size:1.5rem;line-height:1.1}
+.kpi span{color:var(--mut);font-size:.8rem}
+.pnl{padding:1rem;margin-bottom:.8rem}
+.pnl h3{margin:0 0 .2rem}
+.pnl select{width:100%;font:inherit;padding:.55rem .7rem;border:1px solid var(--bd);border-radius:10px;background:var(--card);color:var(--txt)}
