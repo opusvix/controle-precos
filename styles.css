@@ -141,3 +141,6 @@ td.pi.nd span{font-style:italic}
 .pnl select{width:100%;font:inherit;padding:.55rem .7rem;border:1px solid var(--bd);border-radius:10px;background:var(--card);color:var(--txt)}
 
 .versao{margin-top:.4rem;font-size:.72rem;opacity:.8}
+.demo-faixa a{color:inherit;font-weight:600}
+.campo>.dois>div,.campo>div:not(.dois):not(.acoes){display:grid;gap:.3rem;min-width:0}
+.campo .dois input,.campo #iorig{width:100%;min-width:0;box-sizing:border-box}

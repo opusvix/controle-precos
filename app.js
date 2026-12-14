@@ -2,11 +2,13 @@
 'use strict';
 
 const CFG = window.APP_CONFIG;
-const SKEY = 'controleprecos.sessao.v2';
-const CKEY = 'controleprecos.cache.v2';
+const NS = CFG.ns || 'controleprecos';
+const DEMO = !!CFG.demo;
+const SKEY = NS + '.sessao.v2';
+const CKEY = NS + '.cache.v2';
 const LIMITE_DISCREPANCIA = 0.30;
 const DIAS_VELHO = 90;
-const VERSAO = '11 · 14/12/2026';
+const VERSAO = '12 · 14/12/2026';
 (() => { const v = document.getElementById('versao'); if (v) v.textContent = 'Versão ' + VERSAO; })();
 const brl = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
 const pct = v => Math.round(v * 100) + '%';
@@ -15,7 +17,7 @@ const cmp = (a, b) => a.localeCompare(b, 'pt-BR', { numeric: true });
 const $ = s => document.querySelector(s);
 
 /* ---------- sessão e API (Supabase por REST) ---------- */
-let sessao = lerJSON(SKEY);
+let sessao = DEMO ? { access_token: 'demo', refresh_token: 'demo', expires_at: 4102444800, user: { id: 'U-DEMO', email: 'demonstracao@exemplo.com' } } : lerJSON(SKEY);
 function lerJSON(k) { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } }
 function gravarJSON(k, v) { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* ignora */ } }
 function gravarSessao(s) { sessao = s; gravarJSON(SKEY, s); }
@@ -342,7 +344,7 @@ function telaPainel() {
 }
 
 /* ---------- pesquisar hoje ---------- */
-const PKEY = 'controleprecos.pesq.v1';
+const PKEY = NS + '.pesq.v1';
 let pesqSel = new Set((lerJSON(PKEY) || {}).sel || []);
 let pesqBusca = '';
 const salvarPesq = () => gravarJSON(PKEY, { sel: [...pesqSel] });
@@ -683,7 +685,8 @@ function render() {
     abas.innerHTML = ''; usr.innerHTML = ''; faixa.hidden = true;
     app.innerHTML = telaLogin(); ligar(); return;
   }
-  usr.innerHTML = `<span>${esc(sessao.user.email)}</span>${papel ? `<span class="papel">${papel === 'chave' ? 'Chave' : 'Membro'}</span>` : ''}<button id="trocasenha">Senha</button><button id="sair">Sair</button>`;
+  if (DEMO) usr.innerHTML = '<span class="papel">Demonstração</span><button id="reiniciar" title="Volta aos dados de exemplo">Reiniciar</button>';
+  else usr.innerHTML = `<span>${esc(sessao.user.email)}</span>${papel ? `<span class="papel">${papel === 'chave' ? 'Chave' : 'Membro'}</span>` : ''}<button id="trocasenha">Senha</button><button id="sair">Sair</button>`;
   if (recuperando) { abas.innerHTML = ''; faixa.hidden = true; app.innerHTML = telaSenha(); ligar(); return; }
   faixa.hidden = !offline;
   if (offline) faixa.textContent = `Sem conexão: mostrando os dados de ${new Date(offline).toLocaleString('pt-BR')}. Lançamentos precisam de internet.`;
@@ -718,6 +721,7 @@ function ligar() {
     catch (e) { er.textContent = e.message; er.hidden = false; b.disabled = false; b.textContent = 'Entrar'; }
   });
   const sr = el('#sair'); if (sr) sr.onclick = sair;
+  const rd = el('#reiniciar'); if (rd) rd.onclick = () => location.reload();
   const ts = el('#trocasenha'); if (ts) ts.onclick = () => { view = 'senha'; render(); };
   const es = el('#esqueci'); if (es) es.onclick = () => { modoLogin = 'recuperar'; msgLogin = ''; render(); };
   const rv = el('#rvoltar'); if (rv) rv.onclick = () => { modoLogin = 'entrar'; render(); };
@@ -916,7 +920,7 @@ $('#abas').addEventListener('click', e => {
   view = b.dataset.view; edicao = null; render();
 });
 
-if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => {});
+if (!DEMO && 'serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => {});
 
 window.addEventListener('online', () => { if (sessao && offline) carregar(); });
 (async () => {
