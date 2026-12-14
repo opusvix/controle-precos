@@ -8,6 +8,10 @@
   var DIA = 86400000, agora = Date.now();
   function ha(dias, h) { return new Date(agora - dias * DIA - (h || 0) * 3600000).toISOString(); }
 
+  var colecoes = [
+    { id: 'remedios', nome: 'Remédios', perfil: 'remedios', rotulos: {}, criado_em: ha(200) },
+    { id: 'C2', nome: 'Oficina de marcenaria', perfil: 'construcao', rotulos: {}, criado_em: ha(100) }
+  ];
   var lojas = [
     { id: 'L1', nome: 'Farmácia Central' }, { id: 'L2', nome: 'Droga Norte' },
     { id: 'L3', nome: 'Saúde Mais' }, { id: 'L4', nome: 'Preço Bom' }, { id: 'L5', nome: 'Drogaria Sul' }
@@ -64,7 +68,43 @@
   // alguns lançamentos feitos "hoje" para o selo verde do Pesquisar
   ['I4', 'I5', 'I6'].forEach(function (id) { ['L1', 'L3'].forEach(function (lj) { atual(id, lj).lancado_em = ha(0, 2); }); });
 
-  var db = { lojas: lojas, grupos: grupos, itens: itens, precos: precos, perfis: [{ user_id: 'U-DEMO', papel: 'chave', email: 'demonstracao@exemplo.com' }] };
+  // ---- Coleção 2: oficina de marcenaria (outro tipo de produto, com outras unidades) ----
+  lojas.forEach(function (x) { x.colecao_id = 'remedios'; });
+  grupos.forEach(function (x) { x.colecao_id = 'remedios'; });
+  itens.forEach(function (x) { x.colecao_id = 'remedios'; });
+  var lojas2 = [{ id: 'M1', nome: 'Casa Forte' }, { id: 'M2', nome: 'Depósito Central' }, { id: 'M3', nome: 'Madeireira Pinheiro' }, { id: 'M4', nome: 'Construmais' }];
+  var grupos2 = [{ id: 'GM1', nome: 'Cimento CP-II (todas as marcas)' }, { id: 'GM2', nome: 'Verniz brilhante' }];
+  function it2(id, nome, dosagem, qtd, un, grupo) {
+    return { id: id, nome: nome, dosagem: dosagem, qtd: qtd, unidade: un, grupo_id: grupo, generico: false, nome_original: null, colecao_id: 'C2' };
+  }
+  var itens2 = [
+    it2('J1', 'Cimento Forte', 'CP-II', 25, 'kg', 'GM1'), it2('J2', 'Cimento Forte', 'CP-II', 50, 'kg', 'GM1'),
+    it2('J3', 'Cimento Sul', 'CP-II', 50, 'kg', 'GM1'),
+    it2('J4', 'Verniz Marítimo', 'Brilhante', 0.9, 'litro', 'GM2'), it2('J5', 'Verniz Marítimo', 'Brilhante', 3.6, 'litro', 'GM2'),
+    it2('J6', 'Verniz Naval', 'Brilhante', 0.9, 'litro', 'GM2'), it2('J7', 'Verniz Naval', 'Brilhante', 3.6, 'litro', 'GM2'),
+    it2('J8', 'Parafuso Chipboard', '4,5x40', 100, 'unidade', null), it2('J9', 'Parafuso Chipboard', '4,5x40', 500, 'unidade', null),
+    it2('J10', 'Cola de Madeira PVA', '', 1, 'kg', null), it2('J11', 'Cola de Madeira PVA', '', 5, 'kg', null),
+    it2('J12', 'Chapa MDF', '15 mm', 5.04, 'm2', null)
+  ];
+  lojas2.forEach(function (x) { x.colecao_id = 'C2'; });
+  grupos2.forEach(function (x) { x.colecao_id = 'C2'; });
+  var ref2 = { J1: 0.86, J2: 0.78, J3: 0.74, J4: 57.8, J5: 52.8, J6: 67.8, J7: 59.7, J8: 0.14, J9: 0.105, J10: 24, J11: 19.6, J12: 37.5 };
+  var fator2 = { M1: 0.99, M2: 1.07, M3: 1.0, M4: 1.05 };
+  Object.keys(ref2).forEach(function (id, ix) {
+    var q = itens2.filter(function (i) { return i.id === id; })[0].qtd;
+    Object.keys(fator2).forEach(function (lj, jx) {
+      var base = ref2[id] * q * fator2[lj] * (1 + 0.14 * Math.sin(ix * 2.1 + jx * 1.7 + 0.5));
+      [[95, 1.06], [45, 1.03], [8, 1]].forEach(function (par) { seq++; precos.push({ item_id: id, loja_id: lj, valor: Math.round(base * par[1] * 100) / 100, status: 'ok', lancado_em: ha(par[0], seq % 7), lancado_por: 'U-DEMO', fonte: 'manual', qtd_promo: null, valor_promo: null, n: seq }); });
+    });
+  });
+  function atual2(item, loja) { var r = precos.filter(function (p) { return p.item_id === item && p.loja_id === loja; }); return r[r.length - 1]; }
+  atual2('J9', 'M3').status = 'sem_estoque'; atual2('J9', 'M3').valor = null;
+  var q1 = atual2('J11', 'M1'); q1.qtd_promo = 2; q1.valor_promo = Math.round(q1.valor * 0.9 * 100) / 100;
+  var q2 = atual2('J12', 'M4'); q2.valor = Math.round(q2.valor * 1.45 * 100) / 100; // fora da curva
+  var q3 = atual2('J6', 'M2'); precos.filter(function (p) { return p.item_id === 'J6' && p.loja_id === 'M2'; }).forEach(function (p, i) { p.lancado_em = ha([200, 150, 110][i]); }); // desatualizado
+  itens = itens.concat(itens2); lojas = lojas.concat(lojas2); grupos = grupos.concat(grupos2);
+
+  var db = { colecoes: colecoes, lojas: lojas, grupos: grupos, itens: itens, precos: precos, perfis: [{ user_id: 'U-DEMO', papel: 'chave', email: 'demonstracao@exemplo.com' }] };
 
   function resp(code, obj) {
     return Promise.resolve(new Response(obj === null || obj === undefined ? null : JSON.stringify(obj), { status: code, headers: { 'Content-Type': 'application/json' } }));
@@ -109,7 +149,7 @@
       lista.forEach(function (r) {
         seq++;
         if (tab === 'precos') { r = Object.assign({ n: seq, lancado_em: new Date().toISOString() }, r); }
-        else { r = Object.assign({ id: tab.charAt(0).toUpperCase() + (seq + 100) }, r); if (tab === 'itens') r = Object.assign({ unidade: 'comprimido', grupo_id: null, nome_original: null }, r); }
+        else { r = Object.assign({ id: tab.charAt(0).toUpperCase() + (seq + 100) }, r); if (tab === 'itens') r = Object.assign({ unidade: 'comprimido', grupo_id: null, nome_original: null }, r); if (tab === 'colecoes') r = Object.assign({ criado_em: new Date().toISOString(), rotulos: {} }, r); }
         db[tab].push(r); novos.push(r);
       });
       return resp(201, novos);
@@ -117,6 +157,12 @@
     if (metodo === 'PATCH') { filtro(db[tab], q).forEach(function (r) { Object.assign(r, corpo); }); return resp(204); }
     if (metodo === 'DELETE') {
       var rm = filtro(db[tab], q); db[tab] = db[tab].filter(function (r) { return rm.indexOf(r) < 0; });
+      if (tab === 'colecoes') {
+        var cids = rm.map(function (c) { return c.id; });
+        var iids = db.itens.filter(function (i) { return cids.indexOf(i.colecao_id) >= 0; }).map(function (i) { return i.id; });
+        db.precos = db.precos.filter(function (p) { return iids.indexOf(p.item_id) < 0; });
+        ['itens', 'grupos', 'lojas'].forEach(function (k) { db[k] = db[k].filter(function (r) { return cids.indexOf(r.colecao_id) < 0; }); });
+      }
       if (tab === 'grupos') db.itens.forEach(function (i) { if (rm.some(function (g) { return g.id === i.grupo_id; })) i.grupo_id = null; });
       return resp(204);
     }
