@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Manual de uso · Pesquisa de Preços</title>
+<meta name="description" content="Manual de uso do Pesquisa de Preços: como comparar o preço de remédios (ou qualquer produto) entre lojas, passo a passo e com imagens da demonstração.">
+<meta name="theme-color" content="#0f766e">
+<link rel="icon" href="../icons/icon.svg" type="image/svg+xml">
+<style>
+:root{--cor:#0f766e;--cor2:#115e59;--txt:#14201f;--mut:#566663;--bg:#f4f7f6;--card:#fff;--bd:#d9e2e0;--ok:#157a3b;--warn:#92400e;--warnbg:#fef3c7}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;scroll-padding-top:1rem}
+body{margin:0;font:16px/1.65 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--txt);background:var(--bg)}
+a{color:var(--cor2)}
+header.capa{background:var(--cor);color:#fff;padding:2.2rem 1rem 2rem}
+.capa .in,.layout{max-width:1100px;margin:0 auto}
+.capa h1{margin:.2rem 0 .3rem;font-size:2rem;line-height:1.2}
+.capa p{margin:.2rem 0;max-width:46rem;opacity:.95}
+.capa .sel{font-size:.85rem;opacity:.85;text-transform:uppercase;letter-spacing:.06em}
+.botoes{display:flex;flex-wrap:wrap;gap:.6rem;margin-top:1.1rem}
+.botoes a{display:inline-block;padding:.6rem 1rem;border-radius:999px;font-weight:600;text-decoration:none;border:2px solid #fff;color:#fff}
+.botoes a.pri{background:#fff;color:var(--cor2)}
+.layout{display:grid;grid-template-columns:230px minmax(0,1fr);gap:2rem;padding:1.5rem 1rem 3rem}
+nav.toc{position:sticky;top:1rem;align-self:start;font-size:.92rem}
+nav.toc strong{display:block;margin-bottom:.4rem;color:var(--mut);text-transform:uppercase;font-size:.75rem;letter-spacing:.06em}
+nav.toc a{display:block;padding:.28rem .6rem;border-left:3px solid var(--bd);text-decoration:none;color:var(--txt)}
+nav.toc a:hover{border-color:var(--cor);color:var(--cor2)}
+main{min-width:0}
+section{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:1.4rem 1.5rem;margin-bottom:1.2rem}
+h2{margin:0 0 .6rem;font-size:1.45rem;line-height:1.25}
+h3{margin:1.4rem 0 .4rem;font-size:1.1rem}
+p{margin:.55rem 0}
+ul,ol{padding-left:1.3rem}li{margin:.25rem 0}
+figure{margin:1rem 0 1.2rem}
+figure img{display:block;width:100%;height:auto;border:1px solid var(--bd);border-radius:10px;background:#fff}
+figure.cel{max-width:300px}
+figure.duas{display:flex;gap:1rem;flex-wrap:wrap}
+figure.duas div{flex:1 1 260px;max-width:300px}
+figcaption{font-size:.86rem;color:var(--mut);margin-top:.4rem}
+table{border-collapse:collapse;width:100%;font-size:.93rem;margin:.8rem 0}
+th,td{border:1px solid var(--bd);padding:.45rem .6rem;text-align:left;vertical-align:top}
+th{background:#eef4f3}
+code,pre{font-family:ui-monospace,Consolas,monospace;font-size:.88rem}
+code{background:#eef4f3;padding:.1rem .35rem;border-radius:5px}
+pre{background:#10211f;color:#e6f4f1;padding:.9rem 1rem;border-radius:10px;overflow:auto}
+.dica,.aviso,.exemplo{border-radius:10px;padding:.7rem 1rem;margin:1rem 0;font-size:.95rem}
+.dica{background:#e6f5f2;border-left:4px solid var(--cor)}
+.aviso{background:var(--warnbg);border-left:4px solid #d97706;color:#5b3a06}
+.exemplo{background:#f1f5ff;border-left:4px solid #3b6fd8}
+.dica b:first-child,.aviso b:first-child,.exemplo b:first-child{display:block;margin-bottom:.1rem}
+.selo{display:inline-block;padding:0 .5rem;border-radius:999px;background:#dff3ea;color:var(--ok);font-weight:600;font-size:.85rem}
+details{border:1px solid var(--bd);border-radius:10px;padding:.5rem .9rem;margin:.5rem 0;background:#fbfdfc}
+summary{cursor:pointer;font-weight:600}
+footer{max-width:1100px;margin:0 auto;padding:0 1rem 2.5rem;color:var(--mut);font-size:.85rem}
+@media (max-width:860px){.layout{grid-template-columns:1fr}nav.toc{position:static;display:flex;flex-wrap:wrap;gap:.3rem}nav.toc strong{width:100%}nav.toc a{border:1px solid var(--bd);border-radius:999px;background:#fff}}
+@media print{nav.toc,.botoes{display:none}.layout{display:block}section{break-inside:avoid-page}}
+</style>
+</head>
+<body>
+<header class="capa"><div class="in">
+  <div class="sel">Manual de uso · versão 12 · 14/12/2026</div>
+  <h1>Pesquisa de Preços</h1>
+  <p>Descubra, para cada produto, qual loja está com o menor preço, comparando sempre o <strong>preço por unidade</strong> (por comprimido, no caso dos remédios). Este manual explica cada tela, com imagens da versão de demonstração.</p>
+  <div class="botoes"><a class="pri" href="../demo/">Testar a demonstração</a><a href="../">Abrir o app (com login)</a><a href="https://github.com/opusvix/pesquisa-precos">Código no GitHub</a></div>
+</div></header>
+
+<div class="layout">
+<nav class="toc" aria-label="Índice">
+  <strong>Neste manual</strong>
+  <a href="#visao">1. Visão geral</a>
+  <a href="#comecar">2. Primeiros passos</a>
+  <a href="#conceitos">3. Conceitos-chave</a>
+  <a href="#comparador">4. Comparador</a>
+  <a href="#painel">5. Painel</a>
+  <a href="#pesquisar">6. Pesquisar</a>
+  <a href="#lancar">7. Lançar</a>
+  <a href="#importar">8. Importar</a>
+  <a href="#grupos">9. Grupos</a>
+  <a href="#cadastros">10. Cadastros e backup</a>
+  <a href="#celular">11. No celular</a>
+  <a href="#rotina">12. Rotina sugerida</a>
+  <a href="#duvidas">13. Dúvidas e problemas</a>
+</nav>
+
+<main>
+
+<section id="visao">
+<h2>1. Visão geral</h2>
+<p>O <strong>Pesquisa de Preços</strong> guarda os preços de prateleira que você levanta em cada loja e responde a uma pergunta simples: <em>onde esse produto está mais barato hoje?</em> Ele foi criado para remédios de uso contínuo, mas serve para qualquer produto que seja vendido em embalagens de tamanhos diferentes.</p>
+<h3>Quem usa e o que cada pessoa pode fazer</h3>
+<p>O acesso é por e-mail e senha. Há dois perfis:</p>
+<table>
+<tr><th>Tela</th><th>Membro</th><th>Chave</th></tr>
+<tr><td>Comparador, Painel, Pesquisar, Lançar</td><td>Sim</td><td>Sim</td></tr>
+<tr><td>Importar preços em lote</td><td>Não</td><td>Sim</td></tr>
+<tr><td>Grupos de equivalência</td><td>Não</td><td>Sim</td></tr>
+<tr><td>Cadastros (lojas, itens) e cópia de segurança</td><td>Não</td><td>Sim</td></tr>
+</table>
+<p>O <strong>usuário Chave</strong> cuida do cadastro e da organização dos dados. Os <strong>membros</strong> (a família, por exemplo) consultam e lançam preços. Cada preço lançado guarda <strong>quem lançou e quando</strong>.</p>
+<div class="aviso"><b>Importante</b>O app compara somente o <strong>preço de prateleira</strong> (sem frete, cupom ou programa de fidelidade). A equivalência entre marcas é um critério seu: confirme qualquer troca de medicamento com o médico ou o farmacêutico.</div>
+<div class="dica"><b>Quer apenas experimentar?</b>A <a href="../demo/">demonstração</a> abre sem login, com produtos e lojas fictícios. Você pode mexer em tudo: nada é salvo e, ao recarregar a página, ela volta ao exemplo.</div>
+</section>
+
+<section id="comecar">
+<h2>2. Primeiros passos</h2>
+<h3>Entrar</h3>
+<ol>
+<li>Abra o endereço do app e digite o e-mail e a senha que o usuário Chave cadastrou para você.</li>
+<li>Se aparecer <em>“Conta sem acesso”</em>, o seu e-mail ainda não foi liberado. Peça ao administrador do app para liberar o acesso e toque em <strong>Tentar de novo</strong>.</li>
+<li>Para trocar a senha, use o botão <strong>Senha</strong> no canto superior direito. <strong>Sair</strong> encerra a sessão.</li>
+</ol>
+<h3>Instalar como aplicativo</h3>
+<p>O app é um <em>PWA</em>: dá para instalá-lo e abri-lo como um programa, sem a barra do navegador.</p>
+<ul>
+<li><strong>Computador (Chrome ou Edge):</strong> clique no ícone de instalação na barra de endereços e confirme em <em>Instalar</em>.</li>
+<li><strong>Android (Chrome):</strong> menu ⋮ → <em>Instalar aplicativo</em> (ou <em>Adicionar à tela inicial</em>).</li>
+<li><strong>iPhone (Safari):</strong> botão Compartilhar → <em>Adicionar à Tela de Início</em>.</li>
+</ul>
+<h3>Atualizações</h3>
+<p>Não é preciso reinstalar nada. Quando sair uma versão nova, aguarde um ou dois minutos, <strong>feche o app e abra de novo</strong>. Se a tela parecer sem formatação ou antiga, use <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>R</kbd> (no celular, feche o app e abra outra vez). O número da versão aparece no <strong>rodapé</strong> da página, e seus dados ficam guardados na nuvem, então uma atualização nunca os apaga.</p>
+</section>
+
+<section id="conceitos">
+<h2>3. Conceitos-chave</h2>
+<p>Quatro ideias explicam quase tudo o que o app mostra.</p>
+
+<h3>3.1 Preço por comprimido</h3>
+<p>Uma caixa de 60 costuma custar mais que uma de 30, mas isso não diz qual compensa. Por isso o app divide o preço da caixa pela quantidade e compara o <strong>valor por unidade</strong>.</p>
+<div class="exemplo"><b>Exemplo (dados fictícios da demonstração)</b>
+Besilato de Amlodipina 10 mg, caixa com 30 cp, na Droga Norte: R$ 17,23 ÷ 30 = <strong>R$ 0,57 por comprimido</strong>.<br>
+Tensol 10 mg, caixa com 60 cp, na Saúde Mais: R$ 76,03 ÷ 60 = <strong>R$ 1,27 por comprimido</strong>.<br>
+A caixa maior custa mais, mas a diferença real entre os dois é a que aparece por comprimido.</div>
+
+<h3>3.2 Grupos de equivalência</h3>
+<p>Remédios que o seu médico ou farmacêutico considera equivalentes (a marca e o seu genérico, por exemplo) formam um <strong>grupo</strong>. No Comparador, o grupo mostra o <strong>melhor preço entre todos os seus itens e embalagens</strong>. Só o usuário Chave cria grupos, e só dá para juntar itens com a <strong>mesma dosagem</strong>.</p>
+
+<h3>3.3 Genérico e nome original</h3>
+<p>Um genérico é cadastrado com o nome da substância (por exemplo <em>Besilato de Amlodipina</em>), marcado como <span class="selo">Genérico</span> e com o <strong>nome original</strong> (a marca de referência, como <em>Tensol</em>). O selo <em>“Genérico de Tensol”</em> aparece em todas as telas.</p>
+
+<h3>3.4 Sinais que aparecem nos preços</h3>
+<table>
+<tr><th>Sinal</th><th>O que significa</th></tr>
+<tr><td>Célula ou barra em verde</td><td>É o melhor preço por comprimido do grupo ou do produto.</td></tr>
+<tr><td>🏷 “3 por R$ 14,61 cada”</td><td>Promoção do tipo <em>leve mais, pague menos</em>: o preço de cada caixa levando a quantidade indicada. O app mostra quanto fica por comprimido nessa condição.</td></tr>
+<tr><td>⚠ ao lado de um preço</td><td>O valor está mais de 30% distante da mediana dos preços do mesmo item. Pode ser promoção real ou um erro de digitação: confira antes de decidir.</td></tr>
+<tr><td>“sem estoque”</td><td>A loja não tinha o produto no dia da pesquisa. Não entra na comparação.</td></tr>
+<tr><td>“desatualizado” (vermelho)</td><td>O preço foi lançado há mais de 90 dias. Confirme antes de comprar.</td></tr>
+</table>
+<p>Passe o mouse (ou toque e segure) sobre um preço para ver a data em que ele foi lançado.</p>
+</section>
+
+<section id="comparador">
+<h2>4. Comparador</h2>
+<p>É a tela inicial. Cada cartão é um <strong>grupo</strong> ou um <strong>produto</strong> e mostra o melhor preço do momento: preço por comprimido, a loja, a embalagem, o preço da caixa e quanto ele é mais barato que o pior preço encontrado.</p>
+<figure><img src="img/comparador.webp" width="1000" height="800" alt="Tela do Comparador com cinco cartões de produtos e grupos, cada um com o melhor preço por comprimido" loading="lazy"><figcaption>Comparador: o melhor preço de cada grupo ou produto. Use a caixa de busca no topo para filtrar.</figcaption></figure>
+<h3>Abrindo um cartão</h3>
+<p>Toque em um cartão para ver o detalhe: o <strong>ranking</strong> por preço por comprimido (todas as lojas e embalagens) e a <strong>tabela de preços por loja</strong>, com o valor da caixa e o valor por comprimido.</p>
+<figure><img src="img/comparador-detalhe.webp" width="948" height="863" alt="Cartão do grupo Pressão 10 aberto, com ranking de preços e tabela por loja" loading="lazy"><figcaption>Cartão aberto: ranking, tabela por loja, a promoção 🏷 e um preço marcado com ⚠.</figcaption></figure>
+<h3>Histórico de um item</h3>
+<p>O link <strong>histórico</strong>, ao lado de cada item da tabela, abre a evolução do preço da caixa em cada loja. Há também a opção <em>Ver como tabela</em>, com a data, a loja e o valor de cada lançamento.</p>
+<figure><img src="img/historico.webp" width="1000" height="861" alt="Gráfico de linhas com o histórico de preços de um item em cinco lojas" loading="lazy"><figcaption>Histórico: cada linha é uma loja; cada ponto, uma pesquisa.</figcaption></figure>
+</section>
+
+<section id="painel">
+<h2>5. Painel</h2>
+<p>Resume a situação em quatro números e quatro blocos. Serve para responder <em>“qual loja vale mais a pena no geral?”</em>.</p>
+<figure><img src="img/painel.webp" width="1000" height="1817" alt="Painel com indicadores, ranking de lojas, economia por produto e gráfico de evolução no tempo" loading="lazy"><figcaption>Painel: indicadores, quem vence mais, quanto cada loja custa a mais, onde a escolha da loja mais compensa e a evolução no tempo.</figcaption></figure>
+<table>
+<tr><th>Bloco</th><th>Como ler</th></tr>
+<tr><td>Indicadores do topo</td><td>Quantos remédios e grupos, quantas lojas, quantos preços estão ativos e que parte deles foi atualizada nos últimos 30 dias.</td></tr>
+<tr><td>Quem tem o melhor preço</td><td>Em quantos produtos e grupos cada loja é a mais barata hoje.</td></tr>
+<tr><td>Quanto cada loja custa a mais</td><td>Média de quanto o melhor preço da loja fica acima do melhor preço do produto. Quanto menor, melhor. Só entram os produtos em que a loja tem preço.</td></tr>
+<tr><td>Onde escolher a loja mais compensa</td><td>Economia, por comprimido, de comprar no melhor preço em vez de no pior. Mostra onde a escolha da loja pesa mais.</td></tr>
+<tr><td>Evolução no tempo</td><td>Menor preço por comprimido de cada loja a cada data de pesquisa. Escolha o produto ou grupo na lista acima do gráfico.</td></tr>
+</table>
+<div class="dica"><b>Como interpretar</b>Uma loja pode vencer em poucos itens e ainda assim custar pouco a mais no geral. Olhe os dois primeiros blocos juntos antes de escolher uma loja fixa para todas as compras.</div>
+</section>
+
+<section id="pesquisar">
+<h2>6. Pesquisar</h2>
+<p>É a tela de <strong>planejamento da pesquisa</strong>: ela mostra o que está desatualizado e ajuda a levantar os preços de uma ida (ou de uma visita ao site) às lojas.</p>
+<figure><img src="img/pesquisar.webp" width="1000" height="1504" alt="Tela Pesquisar com a lista de remédios marcados e as tabelas de preço atual e idade por loja" loading="lazy"><figcaption>Pesquisar: marque o que vai conferir e veja, por loja, o preço atual e há quantos dias ele foi lançado.</figcaption></figure>
+<ol>
+<li><strong>Marque</strong> um ou mais remédios ou grupos. O botão <em>Marcar os 5 mais desatualizados</em> faz a escolha por você; <em>Marcar todos da lista</em> e <em>Limpar seleção</em> completam os atalhos, e a caixa de filtro encurta a lista.</li>
+<li>Abaixo aparece uma tabela por item com o <strong>preço atual</strong> de cada loja e a <strong>idade</strong> dele: <span class="selo">hoje</span> em verde, “há X dias”, e em vermelho o que passou de 90 dias ou nunca foi lançado.</li>
+<li>Depois de pesquisar, use os botões <em>Lançar preços na loja: …</em> para ir direto à tela Lançar daquela loja.</li>
+</ol>
+<p>A seleção fica guardada no aparelho, então você pode fechar o app e continuar depois.</p>
+</section>
+
+<section id="lancar">
+<h2>7. Lançar</h2>
+<p>Use quando você olhou os preços em <strong>uma loja</strong> e quer registrá-los, digitando à mão.</p>
+<figure><img src="img/lancar.webp" width="1000" height="1250" alt="Tela Lançar com a loja escolhida, campos de preço preenchidos e uma linha marcada como sem estoque" loading="lazy"><figcaption>Lançar: escolha a loja e preencha só o que conferiu.</figcaption></figure>
+<ol>
+<li>Escolha a <strong>loja</strong> na lista.</li>
+<li>Em cada item, digite o <strong>preço da caixa</strong> (com vírgula, por exemplo <code>62,90</code>). Quem ficar em branco <strong>não muda</strong>.</li>
+<li>Se o produto não existia na loja, marque <strong>sem estoque</strong>.</li>
+<li>Para registrar uma promoção <em>leve mais, pague menos</em>, abra <em>promoção (opcional)</em> e informe a quantidade e o preço de cada caixa.</li>
+<li>Toque em <strong>Salvar preços</strong>.</li>
+</ol>
+<div class="dica"><b>Preço igual ao anterior?</b>Digite-o de novo. Isso registra que você conferiu hoje e renova a data, sem mudar o valor.</div>
+<p>Cada linha mostra o preço atual e a data em que foi lançado (“atual: R$ 52,33 (06/12/2026)”). O app nunca apaga o histórico: um novo preço entra como um novo registro.</p>
+</section>
+
+<section id="importar">
+<h2>8. Importar <small>(somente Chave)</small></h2>
+<p>Para lançar muitos preços de uma vez, por exemplo depois de consultar os sites das lojas ou de organizar uma planilha. Cole uma linha por preço, com as colunas separadas por ponto e vírgula:</p>
+<pre>loja; produto; dosagem; qtd; preço; promo-qtd; promo-preço-cada</pre>
+<p>As duas últimas colunas são opcionais. Escreva <code>sem estoque</code> no lugar do preço quando faltar. A loja e o produto precisam já estar cadastrados, com o nome igual ao do cadastro.</p>
+<pre>Farmácia Central;Alivium;50;30;62,90
+Droga Norte;Alivium;50;30;60,50;2;55,00
+Saúde Mais;Tensol;10;60;sem estoque</pre>
+<figure><img src="img/importar.webp" width="1000" height="1203" alt="Tela Importar com a lista colada e a conferência mostrando quatro linhas prontas e uma com erro" loading="lazy"><figcaption>Importar: o app mostra a conferência antes de gravar.</figcaption></figure>
+<ol>
+<li>Cole a lista, escolha a <strong>origem dos preços</strong> (<em>Site da loja</em> ou <em>Digitação / loja física</em>) e toque em <strong>Conferir lista</strong>.</li>
+<li>Leia a conferência. Cada linha mostra o <strong>preço atual → o novo</strong> e a variação. O sinal ⚠ marca variação de mais de 30%. Linhas com erro (item não cadastrado, por exemplo) aparecem em vermelho e <strong>são ignoradas</strong>.</li>
+<li>Se estiver tudo certo, toque em <strong>Importar N preços</strong>.</li>
+</ol>
+<div class="aviso"><b>Cuidado com a promoção “a partir de”</b>Alguns sites mostram o menor preço possível, só válido com desconto do laboratório ou cadastro. O app guarda o preço de prateleira: nesses casos, importe somente o valor que qualquer cliente paga.</div>
+</section>
+
+<section id="grupos">
+<h2>9. Grupos <small>(somente Chave)</small></h2>
+<p>Aqui o usuário Chave cria e edita os grupos de remédios equivalentes. Remédios fora de um grupo são comparados apenas entre as suas próprias embalagens (30 e 60, por exemplo).</p>
+<figure><img src="img/grupos.webp" width="1000" height="800" alt="Lista de grupos de remédios equivalentes com os botões Editar e Excluir" loading="lazy"><figcaption>Lista de grupos, com os nomes dos remédios de cada um.</figcaption></figure>
+<ol>
+<li>Toque em <strong>Novo grupo</strong> (ou em <strong>Editar</strong>) e dê um nome que ajude a reconhecê-lo, por exemplo <em>Pressão 10 (Tensol e genérico)</em>.</li>
+<li>Marque os remédios equivalentes. Itens já usados em outro grupo ou de outra dosagem ficam desabilitados, com o motivo ao lado.</li>
+<li>Toque em <strong>Salvar grupo</strong>.</li>
+</ol>
+<figure><img src="img/grupo-editar.webp" width="1000" height="815" alt="Editor de grupo com a lista de remédios marcados e itens bloqueados em cinza" loading="lazy"><figcaption>Editor de grupo: só é possível juntar itens da mesma dosagem.</figcaption></figure>
+<p>Excluir um grupo <strong>não apaga os remédios nem os preços</strong>: eles apenas deixam de ser comparados em conjunto.</p>
+</section>
+
+<section id="cadastros">
+<h2>10. Cadastros e cópia de segurança <small>(somente Chave)</small></h2>
+<figure><img src="img/cadastros.webp" width="1000" height="1500" alt="Tela Cadastros com a lista de lojas, o formulário de novo remédio e a lista de itens" loading="lazy"><figcaption>Cadastros: lojas e remédios (itens).</figcaption></figure>
+<h3>Lojas</h3>
+<p>Digite o nome em <strong>Nova loja</strong> e toque em <strong>Adicionar</strong>. <strong>Atenção:</strong> excluir uma loja apaga também <strong>todos os preços lançados nela</strong>, e isso não tem volta. O app pede confirmação antes; baixe a cópia de segurança antes de excluir.</p>
+<h3>Remédios (itens)</h3>
+<p>Informe <strong>Nome</strong>, <strong>Dosagem</strong> e <strong>Qtd (cp)</strong>. <strong>Cada tamanho de embalagem é um item separado</strong>: a caixa de 30 e a de 60 são dois itens com o mesmo nome. Para um genérico, marque <em>É um medicamento genérico</em>, use o nome da substância e preencha o <em>nome original</em>. Nos itens já criados, os botões <em>Marcar genérico</em>, <em>Nome original</em> e <em>Excluir</em> cobrem as correções. Excluir um item também apaga <strong>todos os preços dele</strong> (com confirmação, e sem volta).</p>
+<h3>Cópia de segurança</h3>
+<figure><img src="img/backup.webp" width="1000" height="150" alt="Seção Cópia de segurança com os botões para baixar a planilha CSV e a cópia completa em JSON" loading="lazy"><figcaption>Dois botões: planilha do histórico e cópia completa.</figcaption></figure>
+<ul>
+<li><strong>Baixar histórico de preços (planilha CSV):</strong> abre direto no Excel, com todos os lançamentos (data, loja, produto, preço, preço por comprimido, promoção e origem). Serve para análises e gráficos próprios.</li>
+<li><strong>Baixar cópia completa (JSON):</strong> guarda lojas, itens, grupos e histórico. É a cópia de segurança para o caso de algo dar errado.</li>
+</ul>
+<div class="dica"><b>Hábito recomendado</b>Baixe as duas cópias uma vez por mês e guarde em uma pasta do computador ou na nuvem.</div>
+</section>
+
+<section id="celular">
+<h2>11. No celular</h2>
+<p>O app se adapta à tela pequena: o menu superior rola para o lado e os cartões ocupam a largura toda. É a forma mais prática de usar <strong>dentro da loja</strong>.</p>
+<figure class="duas"><div><img src="img/celular.webp" width="390" height="800" alt="Comparador no celular" loading="lazy"><figcaption>Comparador no celular.</figcaption></div><div><img src="img/celular-detalhe.webp" width="390" height="800" alt="Cartão aberto no celular com o ranking de preços" loading="lazy"><figcaption>Cartão aberto, com o ranking.</figcaption></div></figure>
+<p>Sem internet, o app mostra os <strong>últimos dados baixados</strong> e avisa em uma faixa amarela no topo. Para lançar preços é preciso estar online.</p>
+</section>
+
+<section id="rotina">
+<h2>12. Rotina sugerida</h2>
+<ol>
+<li><strong>Pesquisar:</strong> marque os 5 mais desatualizados e veja o que falta conferir.</li>
+<li><strong>Levantar os preços:</strong> nas lojas ou nos sites, sempre o preço de prateleira da caixa de 1 unidade.</li>
+<li><strong>Registrar:</strong> <em>Lançar</em> (poucos itens, uma loja) ou <em>Importar</em> (muitos itens).</li>
+<li><strong>Decidir:</strong> consulte o <em>Comparador</em>. No <em>Painel</em>, veja se a mesma loja vence com frequência.</li>
+<li><strong>Cuidar dos dados:</strong> uma vez por mês, baixe a cópia de segurança.</li>
+</ol>
+<p>Uma pesquisa a cada quatro a seis semanas mantém quase todos os preços abaixo do limite de 90 dias.</p>
+</section>
+
+<section id="duvidas">
+<h2>13. Dúvidas e problemas</h2>
+<details><summary>A tela está sem formatação, “embolada” ou com aparência antiga</summary><p>O navegador guardou arquivos antigos. Pressione <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>R</kbd>. No celular, feche o app por completo e abra de novo.</p></details>
+<details><summary>Aparece “Conta sem acesso”</summary><p>O seu e-mail está correto, mas ainda não foi liberado. Peça ao administrador do app para liberar o acesso e toque em <strong>Tentar de novo</strong>.</p></details>
+<details><summary>Aparece “Sua sessão expirou”</summary><p>Entre de novo com e-mail e senha. Nada do que estava salvo se perde.</p></details>
+<details><summary>Esqueci a senha</summary><p>Peça ao administrador para redefinir a senha. Depois de entrar, troque-a pelo botão <strong>Senha</strong>.</p></details>
+<details><summary>Um preço aparece com ⚠</summary><p>O valor está muito diferente do normal para aquele item. Confira no site ou na loja: se foi erro de digitação, lance o valor correto (o novo registro passa a valer).</p></details>
+<details><summary>Lancei um preço errado. Como corrijo?</summary><p>Lance o valor certo na mesma loja. O mais recente é o que vale, e o registro anterior fica no histórico.</p></details>
+<details><summary>Um remédio não entra na comparação</summary><p>Verifique se há preço lançado em alguma loja (itens “sem estoque” e sem preço ficam de fora) e, no caso de grupos, se o item foi incluído no grupo.</p></details>
+<details><summary>Posso usar para outros produtos?</summary><p>Sim. Cadastre os produtos em <em>Cadastros</em> com nome, tamanho da embalagem e quantidade, e o app compara o preço por unidade do mesmo jeito.</p></details>
+</section>
+
+</main>
+</div>
+<footer>Manual do app Pesquisa de Preços, versão 12. Todos os nomes de produtos, lojas e preços das imagens são fictícios e existem só na demonstração. Um projeto da ESG Serviços Técnicos.</footer>
+</body>
+</html>
