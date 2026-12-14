@@ -139,3 +139,5 @@ td.pi.nd span{font-style:italic}
 .pnl{padding:1rem;margin-bottom:.8rem}
 .pnl h3{margin:0 0 .2rem}
 .pnl select{width:100%;font:inherit;padding:.55rem .7rem;border:1px solid var(--bd);border-radius:10px;background:var(--card);color:var(--txt)}
+
+.versao{margin-top:.4rem;font-size:.72rem;opacity:.8}

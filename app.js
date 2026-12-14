@@ -6,6 +6,8 @@ const SKEY = 'controleprecos.sessao.v2';
 const CKEY = 'controleprecos.cache.v2';
 const LIMITE_DISCREPANCIA = 0.30;
 const DIAS_VELHO = 90;
+const VERSAO = '11 · 14/12/2026';
+(() => { const v = document.getElementById('versao'); if (v) v.textContent = 'Versão ' + VERSAO; })();
 const brl = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
 const pct = v => Math.round(v * 100) + '%';
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
