@@ -101,3 +101,18 @@ td small.vh{color:var(--warn)}
 .ponto{cursor:pointer;outline:none}
 .ponto:focus-visible .g-anel{stroke:var(--txt)}
 .dica{position:absolute;transform:translate(-50%,-100%);background:var(--txt);color:var(--bg);padding:.3rem .6rem;border-radius:8px;font-size:.8rem;white-space:nowrap;pointer-events:none;z-index:3}
+
+/* Fase 4 */
+.gen{display:inline-block;font-size:.68rem;font-weight:600;line-height:1;padding:.18rem .4rem;border-radius:999px;border:1px solid var(--pri);color:var(--pri);vertical-align:middle;margin-left:.25rem}
+td small.promo{color:var(--pri);white-space:nowrap}
+.promo-aviso{margin-top:.35rem;font-size:.85rem;color:var(--pri)}
+textarea{width:100%;font:inherit;font-size:.9rem;padding:.6rem;border:1px solid var(--bd);border-radius:10px;background:var(--card);color:var(--txt);resize:vertical}
+details.pr{margin-top:.3rem;font-size:.8rem}
+details.pr summary{cursor:pointer;color:var(--mut)}
+details.pr .dois{display:flex;gap:.4rem;margin-top:.3rem}
+details.pr input{width:7.5rem;font:inherit;font-size:.85rem;padding:.3rem .4rem;border:1px solid var(--bd);border-radius:8px;background:var(--card);color:var(--txt)}
+tr.bad td{background:color-mix(in srgb,var(--warn) 12%,transparent)}
+code{font-size:.85em;background:var(--bd);padding:.05rem .3rem;border-radius:5px}
+table.imp td,table.imp th{text-align:left;vertical-align:top}
+table.imp td small{display:block;font-weight:400;color:var(--mut)}
+table.imp tr.bad td strong{color:var(--dng)}

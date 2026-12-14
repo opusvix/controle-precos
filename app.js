@@ -128,6 +128,7 @@ let hist = null;
 let recuperando = false;
 let modoLogin = 'entrar';
 let msgLogin = '';
+let imp = { texto: '', linhas: null, fonte: 'site' };
 const abertos = new Set();
 
 function aplicar(c) {
@@ -148,8 +149,8 @@ async function carregar() {
       dados: {
         lojas,
         grupos,
-        itens: itens.map(i => ({ id: i.id, nome: i.nome, dosagem: i.dosagem, qtd: i.qtd, unidade: i.unidade, grupoId: i.grupo_id })),
-        precos: precos.map(p => ({ itemId: p.item_id, lojaId: p.loja_id, valor: p.valor == null ? null : Number(p.valor), status: p.status, em: p.lancado_em }))
+        itens: itens.map(i => ({ id: i.id, nome: i.nome, dosagem: i.dosagem, qtd: i.qtd, unidade: i.unidade, grupoId: i.grupo_id, generico: !!i.generico, nomeOriginal: i.nome_original || '' })),
+        precos: precos.map(p => ({ itemId: p.item_id, lojaId: p.loja_id, valor: p.valor == null ? null : Number(p.valor), status: p.status, em: p.lancado_em, promoQtd: p.qtd_promo || null, promoValor: p.valor_promo == null ? null : Number(p.valor_promo), fonte: p.fonte || 'manual' }))
       },
       em: new Date().toISOString()
     };
@@ -165,6 +166,9 @@ async function carregar() {
 }
 
 /* ---------- utilidades de comparação ---------- */
+const norm = s => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
+const etiqueta = it => it && it.generico ? ` <span class="gen" title="${esc(it.nomeOriginal ? 'Genérico de ' + it.nomeOriginal : 'Medicamento genérico')}">${esc(it.nomeOriginal ? 'Genérico de ' + it.nomeOriginal : 'Genérico')}</span>` : '';
+const promoTxt = p => p && p.promoQtd ? `${p.promoQtd} por ${brl.format(p.promoValor)} cada` : '';
 const chaveProduto = it => it.nome.trim().toLowerCase() + '|' + it.dosagem;
 const lojaPorId = id => dados.lojas.find(l => l.id === id);
 const rotuloItem = it => `${it.nome} ${it.dosagem} · ${it.qtd} cp`;
@@ -199,13 +203,15 @@ function analisar(c) {
   for (const it of c.itens) {
     for (const p of dados.precos.filter(x => x.itemId === it.id && x.status === 'ok' && x.valor > 0)) {
       const loja = lojaPorId(p.lojaId);
-      if (loja) ofertas.push({ item: it, loja, valor: p.valor, unit: p.valor / it.qtd, alerta: alertaPreco(it, p), em: p.em });
+      if (loja) ofertas.push({ item: it, loja, valor: p.valor, unit: p.valor / it.qtd, alerta: alertaPreco(it, p), em: p.em, promo: p.promoQtd ? { qtd: p.promoQtd, valor: p.promoValor, unit: p.promoValor / it.qtd } : null });
     }
   }
   ofertas.sort((a, b) => a.unit - b.unit);
   const venc = ofertas[0] || null, pior = ofertas[ofertas.length - 1] || null;
   const economia = venc && pior && pior.unit > venc.unit ? 1 - venc.unit / pior.unit : 0;
-  return { ofertas, venc, pior, economia };
+  const promos = ofertas.filter(o => o.promo).sort((a, b) => a.promo.unit - b.promo.unit);
+  const melhorPromo = promos[0] && venc && promos[0].promo.unit < venc.unit ? promos[0] : null;
+  return { ofertas, venc, pior, economia, melhorPromo };
 }
 
 /* ---------- telas ---------- */
@@ -217,7 +223,8 @@ function celula(it, loja, venc) {
   const ganhou = venc && venc.item.id === it.id && venc.loja.id === loja.id;
   const al = alertaPreco(it, p);
   const sinal = al ? ` <span title="${al === 'alto' ? 'Muito acima dos outros preços deste item' : 'Muito abaixo dos outros preços deste item'}">⚠</span>` : '';
-  return `<td class="${ganhou ? 'win' : ''}" title="Lançado em ${esc(dataCurta(p.em))}">${brl.format(p.valor)}${sinal}<small>${brl.format(p.valor / it.qtd)}/cp</small>${selo}</td>`;
+  const promo = p.promoQtd ? `<small class="promo" title="Preço de cada caixa levando ${p.promoQtd}: ${brl.format(p.promoValor / it.qtd)}/cp">🏷 ${esc(promoTxt(p))}</small>` : '';
+  return `<td class="${ganhou ? 'win' : ''}" title="Lançado em ${esc(dataCurta(p.em))}${p.fonte === 'site' ? ' (site)' : ''}">${brl.format(p.valor)}${sinal}<small>${brl.format(p.valor / it.qtd)}/cp</small>${promo}${selo}</td>`;
 }
 
 function cartao(c) {
@@ -227,26 +234,27 @@ function cartao(c) {
   else {
     const v = a.venc;
     resumo = `<div class="venc"><span class="preco">${brl.format(v.unit)}/cp</span>
-      <span>${esc(v.loja.nome)} · ${esc(rotuloItem(v.item))} · ${brl.format(v.valor)} a caixa</span>
+      <span>${esc(v.loja.nome)} · ${esc(rotuloItem(v.item))}${etiqueta(v.item)} · ${brl.format(v.valor)} a caixa</span>
       ${a.economia > 0 ? `<span class="eco">${pct(a.economia)} mais barato que o pior preço</span>` : ''}</div>
+      ${a.melhorPromo ? `<div class="promo-aviso">🏷 Levando ${a.melhorPromo.promo.qtd} caixas, ${esc(a.melhorPromo.loja.nome)} · ${esc(rotuloItem(a.melhorPromo.item))} sai por ${brl.format(a.melhorPromo.promo.unit)}/cp (${esc(promoTxt({ promoQtd: a.melhorPromo.promo.qtd, promoValor: a.melhorPromo.promo.valor }))}).</div>` : ''}
       ${v.alerta === 'baixo' ? '<div class="aviso">Este preço está bem abaixo dos outros do mesmo item. Confira antes de comprar.</div>' : ''}
       ${diasDesde(v.em) > DIAS_VELHO ? `<div class="aviso">Este preço foi lançado há ${diasDesde(v.em)} dias. Confirme antes de comprar.</div>` : ''}`;
   }
   const maxUnit = a.pior ? a.pior.unit : 1;
   const rank = a.ofertas.slice(0, 8).map((o, i) => `
-    <div class="lin ${i === 0 ? 'w' : ''}"><span class="nm" title="${esc(o.loja.nome + ' · ' + rotuloItem(o.item))}">${esc(o.loja.nome)}<small class="sub">${esc(o.item.nome)} · ${o.item.qtd} cp</small></span>
+    <div class="lin ${i === 0 ? 'w' : ''}"><span class="nm" title="${esc(o.loja.nome + ' · ' + rotuloItem(o.item))}">${esc(o.loja.nome)}<small class="sub">${esc(o.item.nome)}${etiqueta(o.item)} · ${o.item.qtd} cp</small></span>
     <span class="trilho"><span class="barra" style="display:block;width:${Math.max(4, o.unit / maxUnit * 100)}%"></span></span>
     <span class="vl">${brl.format(o.unit)}</span></div>`).join('');
   const itens = [...c.itens].sort((x, y) => cmp(x.nome, y.nome) || x.qtd - y.qtd);
   const tabela = `<div class="tw"><table><thead><tr><th>Item</th>${dados.lojas.map(l => `<th>${esc(l.nome)}</th>`).join('')}</tr></thead><tbody>
-    ${itens.map(it => `<tr><td>${esc(it.nome)} ${esc(it.dosagem)}<small>${it.qtd} comprimidos · <button class="link" data-hist="${esc(it.id)}">histórico</button></small></td>${dados.lojas.map(l => celula(it, l, a.venc)).join('')}</tr>`).join('')}
+    ${itens.map(it => `<tr><td>${esc(it.nome)} ${esc(it.dosagem)}${etiqueta(it)}<small>${it.qtd} comprimidos · <button class="link" data-hist="${esc(it.id)}">histórico</button></small></td>${dados.lojas.map(l => celula(it, l, a.venc)).join('')}</tr>`).join('')}
     </tbody></table></div>`;
   const tag = c.tipo === 'grupo' ? 'grupo · ' + c.itens.length + ' itens' : c.itens.length + (c.itens.length > 1 ? ' embalagens' : ' embalagem');
   return `<details class="card" data-id="${esc(c.id)}"${abertos.has(c.id) ? ' open' : ''}><summary>
     <div class="tit"><strong>${esc(c.nome)}</strong><span class="tag">${esc(tag)}</span></div>${resumo}</summary>
     <div class="corpo"><h3>Ranking por preço por comprimido</h3><div class="rank">${rank || '<div class="sub">Sem preços</div>'}</div>
     <h3>Preços por loja (caixa e por comprimido)</h3>${tabela}
-    <p class="nota">⚠ marca preço mais de ${pct(LIMITE_DISCREPANCIA)} distante da mediana dos preços do mesmo item. Célula verde é o melhor preço por comprimido do grupo. Passe o mouse (ou toque e segure) numa célula para ver a data do lançamento.</p></div></details>`;
+    <p class="nota">⚠ marca preço mais de ${pct(LIMITE_DISCREPANCIA)} distante da mediana dos preços do mesmo item. Célula verde é o melhor preço por comprimido do grupo. Passe o mouse (ou toque e segure) numa célula para ver a data do lançamento. 🏷 indica promoção do tipo "leve mais, pague menos" (preço de cada caixa levando a quantidade indicada).</p></div></details>`;
 }
 
 function telaComparador() {
@@ -268,8 +276,9 @@ function telaLancar() {
       const p = precoAtual(it.id, loja.id);
       const atual = !p ? 'sem preço lançado' : p.status === 'sem_estoque' ? `sem estoque (${dataCurta(p.em)})` : `atual: ${brl.format(p.valor)} (${dataCurta(p.em)})`;
       const atualTxt = velho(p) ? atual + ' · desatualizado' : atual;
-      return `<div class="lanc" data-item="${esc(it.id)}"><div><strong>${esc(it.nome)}</strong> <span class="sub">${esc(it.dosagem)} · ${it.qtd} cp</span><div class="atual">${esc(atualTxt)}</div></div>
-        <input type="text" inputmode="decimal" placeholder="R$" aria-label="Preço de ${esc(rotuloItem(it))}">
+      return `<div class="lanc" data-item="${esc(it.id)}"><div><strong>${esc(it.nome)}</strong>${etiqueta(it)} <span class="sub">${esc(it.dosagem)} · ${it.qtd} cp</span><div class="atual">${esc(atualTxt)}${p && p.promoQtd ? ' · 🏷 ' + esc(promoTxt(p)) : ''}</div>
+          <details class="pr"><summary>promoção (opcional)</summary><div class="dois"><input type="number" class="pq" min="2" step="1" placeholder="Leve (qtd)" aria-label="Quantidade da promoção"><input type="text" inputmode="decimal" class="pv" placeholder="R$ cada" aria-label="Preço de cada caixa na promoção"></div></details></div>
+        <input type="text" class="vp" inputmode="decimal" placeholder="R$" aria-label="Preço de ${esc(rotuloItem(it))}">
         <label class="se"><input type="checkbox"> sem estoque</label></div>`;
     }).join('')}</div>
     <div class="acoes"><button class="btn pri" id="lancsalvar">Salvar preços</button></div>`;
@@ -341,6 +350,73 @@ function telaSenha() {
     <p class="aviso" id="serro" hidden></p><p class="nota">Use pelo menos 8 caracteres, com letras e números.</p></form>`;
 }
 
+function interpretarImportacao(texto) {
+  const out = [];
+  texto.split(/\r?\n/).forEach((bruta, n) => {
+    if (!bruta.trim()) return;
+    const c = bruta.split(bruta.includes('\t') ? '\t' : ';').map(x => x.trim());
+    if (norm(c[0]) === 'loja') return;
+    const L = { n: n + 1, c };
+    const loja = dados.lojas.find(l => norm(l.nome) === norm(c[0]));
+    const qtd = parseInt(c[3], 10);
+    const item = dados.itens.find(i => norm(i.nome) === norm(c[1]) && norm(i.dosagem) === norm(c[2]) && i.qtd === qtd);
+    if (c.length < 5) L.erro = 'Faltam colunas (mínimo: loja; produto; dosagem; qtd; preço)';
+    else if (!loja) L.erro = `Loja "${c[0]}" não cadastrada`;
+    else if (!item) L.erro = `Item "${c[1]} ${c[2]} · ${c[3]} cp" não cadastrado`;
+    else {
+      L.loja = loja; L.item = item;
+      if (/^sem/i.test(c[4])) { L.status = 'sem_estoque'; L.valor = null; }
+      else {
+        L.status = 'ok'; L.valor = lerValor(c[4]);
+        if (!(L.valor > 0) || L.valor > 100000) L.erro = `Preço inválido: "${c[4]}"`;
+        else if ((c[5] || c[6])) {
+          L.qp = parseInt(c[5], 10); L.vp = lerValor(c[6] || '');
+          if (!(L.qp >= 2) || !(L.vp > 0) || L.vp >= L.valor) L.erro = 'Promoção inválida (quantidade 2 ou mais e preço cada menor que o normal)';
+        }
+      }
+    }
+    out.push(L);
+  });
+  const vistos = new Set();
+  for (let k = out.length - 1; k >= 0; k--) {
+    const L = out[k]; if (!L.item || !L.loja) continue;
+    const chave = L.item.id + '|' + L.loja.id;
+    if (vistos.has(chave)) { if (!L.erro) L.erro = 'Repetida: vale a última linha'; } else vistos.add(chave);
+  }
+  return out;
+}
+function telaImportar() {
+  let previa = '';
+  if (imp.linhas) {
+    const ok = imp.linhas.filter(l => !l.erro), ruins = imp.linhas.length - ok.length;
+    const linhas = imp.linhas.map(L => {
+      if (L.erro) return `<tr class="bad"><td>${L.n}</td><td colspan="2"><strong>✖ ${esc(L.erro)}</strong><small>${esc(L.c.join(' ; '))}</small></td></tr>`;
+      const at = precoAtual(L.item.id, L.loja.id);
+      const antes = at && at.status === 'ok' ? brl.format(at.valor) : at ? 'sem estoque' : '—';
+      const dif = at && at.status === 'ok' && L.valor ? L.valor / at.valor - 1 : null;
+      const alerta = dif != null && Math.abs(dif) > LIMITE_DISCREPANCIA ? ` <span title="Variação grande em relação ao preço atual">⚠</span>` : '';
+      return `<tr><td>${L.n}</td><td>${esc(L.loja.nome)}<small>${esc(rotuloItem(L.item))}${etiqueta(L.item)}</small></td><td>${antes} → <strong>${L.valor == null ? 'sem estoque' : brl.format(L.valor)}</strong>${dif != null ? ` (${dif >= 0 ? '+' : ''}${Math.round(dif * 100)}%)` : ''}${alerta}${L.qp ? `<small class="promo">🏷 ${esc(promoTxt({ promoQtd: L.qp, promoValor: L.vp }))}</small>` : ''}</td></tr>`;
+    }).join('');
+    previa = `<h3>Conferência</h3><p class="nota"><strong>${ok.length}</strong> prontas para importar${ruins ? `, <strong>${ruins}</strong> com problema (serão ignoradas)` : ''}. A coluna de preço mostra o preço atual → o novo. ⚠ marca variação de mais de ${pct(LIMITE_DISCREPANCIA)}.</p>
+      <div class="tw"><table class="imp"><thead><tr><th>#</th><th>Loja e item</th><th>Preço (atual → novo)</th></tr></thead><tbody>${linhas}</tbody></table></div>
+      <div class="acoes"><button class="btn pri" id="iimportar" ${ok.length ? '' : 'disabled'}>Importar ${ok.length} preço${ok.length === 1 ? '' : 's'}</button></div>`;
+  }
+  return `<h2>Importar preços</h2>
+    <p class="nota">Cole uma linha por preço, com as colunas separadas por ponto e vírgula (ou copie direto de uma planilha):<br><code>loja; produto; dosagem; qtd; preço; promo-qtd; promo-preço-cada</code><br>As duas últimas são opcionais. Use <code>sem estoque</code> no lugar do preço quando faltar. A loja e o produto precisam já estar cadastrados.</p>
+    <div class="campo"><label for="itxt">Lista de preços</label><textarea id="itxt" rows="8" placeholder="Drogasil;Trezete;20/10;30;102,49&#10;Drogasil;Inilok;40;30;76,66;2;54,90">${esc(imp.texto)}</textarea></div>
+    <div class="campo"><label for="ifonte">Origem dos preços</label><select id="ifonte"><option value="site" ${imp.fonte === 'site' ? 'selected' : ''}>Site da loja</option><option value="manual" ${imp.fonte === 'manual' ? 'selected' : ''}>Digitação / loja física</option></select></div>
+    <div class="acoes"><button class="btn pri" id="iler">Conferir lista</button></div>${previa}`;
+}
+async function salvarImportacao() {
+  const ok = imp.linhas.filter(l => !l.erro);
+  if (!ok.length) return;
+  const corpo = ok.map(L => ({ item_id: L.item.id, loja_id: L.loja.id, valor: L.valor, status: L.status, qtd_promo: L.qp || null, valor_promo: L.vp || null, fonte: imp.fonte, lancado_por: sessao.user.id }));
+  const b = $('#iimportar'); b.disabled = true; b.textContent = 'Importando…';
+  const feito = await acao(() => rest('POST', 'precos', { corpo }), `${corpo.length} preço${corpo.length === 1 ? '' : 's'} importado${corpo.length === 1 ? '' : 's'}.`);
+  if (feito) { imp = { texto: '', linhas: null, fonte: imp.fonte }; view = 'comparador'; await carregar(); }
+  else { b.disabled = false; b.textContent = `Importar ${ok.length} preços`; }
+}
+
 function produtosUnicos() {
   const m = new Map();
   for (const it of dados.itens) {
@@ -363,7 +439,7 @@ function telaGrupos() {
       const bloq = !marcado && ((travada && p.dosagem !== travada) || gOutro);
       const motivo = gOutro ? ` — já está em "${esc(gOutro.nome)}"` : (bloq ? ' — dosagem diferente' : '');
       return `<label class="${bloq ? 'bloq' : ''}"><input type="checkbox" data-k="${esc(p.k)}" ${marcado ? 'checked' : ''} ${bloq ? 'disabled' : ''}>
-        <span>${esc(p.nome)} <span class="sub">${esc(p.dosagem)} · ${p.itens.map(i => i.qtd).sort((a, b) => a - b).join(' e ')} cp${motivo}</span></span></label>`;
+        <span>${esc(p.nome)}${etiqueta(p.itens[0])} <span class="sub">${esc(p.dosagem)} · ${p.itens.map(i => i.qtd).sort((a, b) => a - b).join(' e ')} cp${motivo}</span></span></label>`;
     }).join('');
     return `<h2>${edicao.id ? 'Editar grupo' : 'Novo grupo'}</h2>
       <div class="campo"><label for="gnome">Nome do grupo</label><input type="text" id="gnome" value="${esc(edicao.nome)}" placeholder="Ex.: Rosuvastatina + Ezetimiba 20/10"></div>
@@ -386,14 +462,16 @@ function telaGrupos() {
 function telaCadastros() {
   const lojas = dados.lojas.map(l => `<div class="card gl"><strong>${esc(l.nome)}</strong><button class="btn pq perigo" data-rmloja="${esc(l.id)}">Excluir</button></div>`).join('');
   const itens = [...dados.itens].sort((a, b) => cmp(a.nome, b.nome) || a.qtd - b.qtd).map(i =>
-    `<div class="card gl"><div><strong>${esc(i.nome)}</strong> <span class="sub">${esc(i.dosagem)} · ${i.qtd} ${esc(i.unidade)}s</span></div><button class="btn pq perigo" data-rmitem="${esc(i.id)}">Excluir</button></div>`).join('');
+    `<div class="card gl"><div><strong>${esc(i.nome)}</strong> <span class="sub">${esc(i.dosagem)} · ${i.qtd} ${esc(i.unidade)}s</span>${etiqueta(i)}</div><div class="acoes" style="margin:0">${i.generico ? `<button class="btn pq" data-orig="${esc(i.id)}">Nome original</button>` : ''}<button class="btn pq" data-gen="${esc(i.id)}">${i.generico ? 'Tirar selo genérico' : 'Marcar genérico'}</button><button class="btn pq perigo" data-rmitem="${esc(i.id)}">Excluir</button></div></div>`).join('');
   return `<h2>Lojas</h2>${lojas || '<div class="vazio">Nenhuma loja.</div>'}
     <div class="campo"><label for="nloja">Nova loja</label><div class="acoes" style="margin:0"><input type="text" id="nloja" placeholder="Nome da loja" style="flex:1"><button class="btn pri" id="addloja">Adicionar</button></div></div>
     <h2 style="margin-top:1.6rem">Remédios (itens)</h2>
     <div class="campo"><div class="dois"><div><label for="inome">Nome</label><input type="text" id="inome" placeholder="Ex.: Concor"></div>
       <div><label for="idose">Dosagem</label><input type="text" id="idose" placeholder="Ex.: 2,5"></div>
       <div><label for="iqtd">Qtd (cp)</label><input type="number" id="iqtd" min="1" step="1" placeholder="30"></div>
-      <button class="btn pri" id="additem">Adicionar</button></div></div>
+      <button class="btn pri" id="additem">Adicionar</button></div>
+      <label class="se" style="margin-top:.5rem"><input type="checkbox" id="igen"> É um medicamento genérico (use o nome da substância, ex.: Hemifumarato de Bisoprolol)</label>
+      <div style="margin-top:.5rem"><label for="iorig">Nome original, se for genérico (marca de referência)</label><input type="text" id="iorig" placeholder="Ex.: Concor"></div></div>
     <p class="nota">Cada embalagem (30, 60…) é um item separado. Depois de adicionar, lance os preços na aba Lançar.</p>
     ${itens || '<div class="vazio">Nenhum item.</div>'}`;
 }
@@ -420,7 +498,7 @@ function telaSemAcesso() {
 /* ---------- renderização ---------- */
 function abasDisponiveis() {
   const a = [['comparador', 'Comparador'], ['lancar', 'Lançar']];
-  if (papel === 'chave') a.push(['grupos', 'Grupos'], ['cadastros', 'Cadastros']);
+  if (papel === 'chave') a.push(['importar', 'Importar'], ['grupos', 'Grupos'], ['cadastros', 'Cadastros']);
   return a;
 }
 function render() {
@@ -438,7 +516,7 @@ function render() {
   const disp = abasDisponiveis();
   if (!disp.some(a => a[0] === view) && !['historico', 'senha'].includes(view)) view = 'comparador';
   abas.innerHTML = disp.map(([v, t]) => `<button data-view="${v}" class="${v === view ? 'ativa' : ''}">${t}</button>`).join('');
-  app.innerHTML = view === 'comparador' ? telaComparador() : view === 'lancar' ? telaLancar() : view === 'grupos' ? telaGrupos() : view === 'historico' && hist ? telaHistorico() : view === 'senha' ? telaSenha() : telaCadastros();
+  app.innerHTML = view === 'comparador' ? telaComparador() : view === 'lancar' ? telaLancar() : view === 'grupos' ? telaGrupos() : view === 'historico' && hist ? telaHistorico() : view === 'senha' ? telaSenha() : view === 'importar' ? telaImportar() : telaCadastros();
   ligar();
 }
 
@@ -519,6 +597,12 @@ function ligar() {
   });
   const ls = el('#lancsalvar'); if (ls) ls.onclick = salvarLancamentos;
 
+  /* importar */
+  const it_ = el('#itxt'); if (it_) it_.addEventListener('input', e => { imp.texto = e.target.value; });
+  const if_ = el('#ifonte'); if (if_) if_.addEventListener('change', e => { imp.fonte = e.target.value; });
+  const il = el('#iler'); if (il) il.onclick = () => { imp.linhas = imp.texto.trim() ? interpretarImportacao(imp.texto) : null; if (!imp.linhas) avisar('Cole a lista de preços primeiro.', true); render(); };
+  const ii = el('#iimportar'); if (ii) ii.onclick = salvarImportacao;
+
   /* grupos */
   const novo = el('#gnovo'); if (novo) novo.onclick = () => { edicao = { id: null, nome: '', keys: new Set() }; render(); };
   document.querySelectorAll('[data-ed]').forEach(b => b.onclick = () => {
@@ -548,8 +632,24 @@ function ligar() {
   const ai = el('#additem'); if (ai) ai.onclick = async () => {
     const nome = el('#inome').value.trim(), dosagem = el('#idose').value.trim(), qtd = parseInt(el('#iqtd').value, 10);
     if (!nome || !dosagem || !(qtd > 0)) return avisar('Preencha nome, dosagem e quantidade.', true);
-    if (await acao(() => rest('POST', 'itens', { corpo: { nome, dosagem, qtd } }), 'Item adicionado.')) await carregar();
+    if (await acao(() => rest('POST', 'itens', { corpo: { nome, dosagem, qtd, generico: el('#igen').checked, nome_original: el('#igen').checked ? (el('#iorig').value.trim() || null) : null } }), 'Item adicionado.')) await carregar();
   };
+  document.querySelectorAll('[data-gen]').forEach(b => b.onclick = async () => {
+    const i = dados.itens.find(x => x.id === b.dataset.gen);
+    let corpo = { generico: false, nome_original: null };
+    if (!i.generico) {
+      const o = prompt('Qual é o nome original (marca) deste genérico? Deixe em branco se não quiser informar.', '');
+      if (o === null) return;
+      corpo = { generico: true, nome_original: o.trim() || null };
+    }
+    if (await acao(() => rest('PATCH', 'itens', { query: `?id=eq.${encodeURIComponent(i.id)}`, corpo }), i.generico ? 'Selo removido.' : 'Marcado como genérico.')) await carregar();
+  });
+  document.querySelectorAll('[data-orig]').forEach(b => b.onclick = async () => {
+    const i = dados.itens.find(x => x.id === b.dataset.orig);
+    const o = prompt(`Nome original (marca) de "${i.nome}":`, i.nomeOriginal || '');
+    if (o === null) return;
+    if (await acao(() => rest('PATCH', 'itens', { query: `?id=eq.${encodeURIComponent(i.id)}`, corpo: { nome_original: o.trim() || null } }), 'Nome original salvo.')) await carregar();
+  });
   document.querySelectorAll('[data-rmitem]').forEach(b => b.onclick = async () => {
     const i = dados.itens.find(x => x.id === b.dataset.rmitem);
     if (!confirm(`Excluir "${rotuloItem(i)}" e TODOS os preços dele? Não dá para desfazer.`)) return;
@@ -567,13 +667,20 @@ function lerValor(txt) {
 async function salvarLancamentos() {
   const linhas = [];
   for (const row of document.querySelectorAll('.lanc')) {
-    const id = row.dataset.item, txt = row.querySelector('input[type=text]').value, se = row.querySelector('input[type=checkbox]').checked;
-    if (se) linhas.push({ item_id: id, loja_id: lancLoja, valor: null, status: 'sem_estoque', lancado_por: sessao.user.id });
+    const id = row.dataset.item, txt = row.querySelector('input.vp').value, se = row.querySelector('input[type=checkbox]').checked;
+    const pq = row.querySelector('.pq').value.trim(), pv = row.querySelector('.pv').value.trim();
+    const base = { item_id: id, loja_id: lancLoja, lancado_por: sessao.user.id, fonte: 'manual', qtd_promo: null, valor_promo: null };
+    if (se) linhas.push({ ...base, valor: null, status: 'sem_estoque' });
     else if (txt.trim()) {
       const v = lerValor(txt);
       if (!(v > 0)) return avisar(`Preço inválido: "${txt}". Use números, como 101,99.`, true);
-      linhas.push({ item_id: id, loja_id: lancLoja, valor: v, status: 'ok', lancado_por: sessao.user.id });
-    }
+      let qp = null, vp = null;
+      if (pq || pv) {
+        qp = parseInt(pq, 10); vp = lerValor(pv || '');
+        if (!(qp >= 2) || !(vp > 0) || vp >= v) return avisar(`Promoção inválida em "${rotuloItem(dados.itens.find(i => i.id === id))}": informe a quantidade (2 ou mais) e o preço de cada caixa, menor que o preço normal.`, true);
+      }
+      linhas.push({ ...base, valor: v, status: 'ok', qtd_promo: qp, valor_promo: vp });
+    } else if (pq || pv) return avisar('Há promoção preenchida sem o preço normal. Preencha também o preço da caixa.', true);
   }
   if (!linhas.length) return avisar('Nenhum preço preenchido.', true);
   const btn = $('#lancsalvar'); btn.disabled = true; btn.textContent = 'Salvando…';
