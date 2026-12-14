@@ -318,6 +318,47 @@ function telaPesquisar() {
     ${escolhidos.length ? `<h3 class="ptit">Lista para pesquisar</h3>${blocos}${lancar}<p class="nota">Verde: lançado hoje. Vermelho: mais de ${DIAS_VELHO} dias ou sem preço. A seleção fica guardada neste aparelho.</p>` : '<div class="vazio">Nenhum remédio marcado ainda.</div>'}`;
 }
 
+/* ---------- cópia de segurança ---------- */
+async function lerTudo(tabela, ordem) {
+  const todos = []; const passo = 1000;
+  for (let ini = 0; ; ini += passo) {
+    const lote = await rest('GET', tabela, { query: `?select=*&order=${ordem}&limit=${passo}&offset=${ini}` });
+    todos.push(...lote); if (lote.length < passo) break;
+  }
+  return todos;
+}
+function baixarArquivo(nome, texto, tipo) {
+  const url = URL.createObjectURL(new Blob([texto], { type: tipo }));
+  const a = document.createElement('a'); a.href = url; a.download = nome; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 2000);
+}
+const carimboArquivo = () => new Date().toISOString().slice(0, 10);
+async function baixarBackup(formato) {
+  const b = $(formato === 'csv' ? '#bkcsv' : '#bkjson'), rot = b.textContent; b.disabled = true; b.textContent = 'Preparando…';
+  const ok = await acao(async () => {
+    const [lojas, grupos, itens, hist, perfis] = await Promise.all([
+      lerTudo('lojas', 'nome'), lerTudo('grupos', 'nome'), lerTudo('itens', 'nome,qtd'), lerTudo('precos', 'lancado_em,id'),
+      formato === 'json' ? lerTudo('perfis', 'user_id') : Promise.resolve([])
+    ]);
+    if (formato === 'json') {
+      baixarArquivo(`pesquisa-precos-copia-${carimboArquivo()}.json`, JSON.stringify({ gerado_em: new Date().toISOString(), lojas, grupos, itens, precos: hist, perfis }, null, 1), 'application/json');
+    } else {
+      const L = new Map(lojas.map(l => [l.id, l.nome])), I = new Map(itens.map(i => [i.id, i])), G = new Map(grupos.map(g => [g.id, g.nome]));
+      const cel = v => { const t = v == null ? '' : String(v); return /[";\n]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t; };
+      const num = v => v == null ? '' : String(v).replace('.', ',');
+      const cab = ['data', 'loja', 'produto', 'dosagem', 'qtd', 'generico', 'grupo', 'situacao', 'preco', 'preco_por_comprimido', 'promo_qtd', 'promo_preco_cada', 'origem'];
+      const linhas = hist.map(p => { const i = I.get(p.item_id) || {}; return [
+        String(p.lancado_em || '').slice(0, 10), L.get(p.loja_id) || p.loja_id, i.nome || p.item_id, i.dosagem, i.qtd, i.generico ? 'sim' : '', G.get(i.grupo_id) || '',
+        p.status === 'sem_estoque' ? 'sem estoque' : 'ok', num(p.valor), p.valor && i.qtd ? num((p.valor / i.qtd).toFixed(2)) : '', p.qtd_promo || '', num(p.valor_promo), p.fonte === 'site' ? 'site' : 'manual'
+      ].map(cel).join(';'); });
+      baixarArquivo(`pesquisa-precos-historico-${carimboArquivo()}.csv`, '﻿' + cab.join(';') + '\r\n' + linhas.join('\r\n') + '\r\n', 'text/csv;charset=utf-8');
+    }
+    return hist.length;
+  });
+  b.disabled = false; b.textContent = rot;
+  if (ok) avisar('Cópia baixada.');
+}
+
 function telaLancar() {
   if (!dados.lojas.length) return '<div class="vazio">Nenhuma loja cadastrada ainda.</div>';
   const loja = dados.lojas.find(l => l.id === lancLoja);
@@ -526,7 +567,10 @@ function telaCadastros() {
       <label class="se" style="margin-top:.5rem"><input type="checkbox" id="igen"> É um medicamento genérico (use o nome da substância, ex.: Hemifumarato de Bisoprolol)</label>
       <div style="margin-top:.5rem"><label for="iorig">Nome original, se for genérico (marca de referência)</label><input type="text" id="iorig" placeholder="Ex.: Concor"></div></div>
     <p class="nota">Cada embalagem (30, 60…) é um item separado. Depois de adicionar, lance os preços na aba Lançar.</p>
-    ${itens || '<div class="vazio">Nenhum item.</div>'}`;
+    ${itens || '<div class="vazio">Nenhum item.</div>'}
+    <h2 style="margin-top:1.6rem">Cópia de segurança</h2>
+    <p class="nota">Baixe uma cópia dos seus dados para guardar no computador. A planilha (CSV) abre no Excel e traz todo o histórico de preços. A cópia completa (JSON) guarda lojas, itens, grupos e histórico, e serve para restaurar os dados se algo der errado.</p>
+    <div class="acoes"><button class="btn" id="bkcsv">Baixar histórico de preços (planilha CSV)</button><button class="btn" id="bkjson">Baixar cópia completa (JSON)</button></div>`;
 }
 
 function telaLogin() {
@@ -640,6 +684,9 @@ function ligar() {
     const n = el('#busca'); n.focus(); n.setSelectionRange(pos, pos);
   });
   document.querySelectorAll('details.card').forEach(d => d.addEventListener('toggle', () => { d.open ? abertos.add(d.dataset.id) : abertos.delete(d.dataset.id); }));
+
+  const bkc = el('#bkcsv'); if (bkc) bkc.onclick = () => baixarBackup('csv');
+  const bkj = el('#bkjson'); if (bkj) bkj.onclick = () => baixarBackup('json');
 
   /* pesquisar */
   const rerender = () => { const y = window.scrollY; render(); window.scrollTo(0, y); };
