@@ -59,9 +59,9 @@ footer{max-width:1100px;margin:0 auto;padding:0 1rem 2.5rem;color:var(--mut);fon
 </head>
 <body>
 <header class="capa"><div class="in">
-  <div class="sel">Manual de uso · versão 12 · 14/12/2026</div>
+  <div class="sel">Manual de uso · versão 13 · 14/12/2026</div>
   <h1>Pesquisa de Preços</h1>
-  <p>Descubra, para cada produto, qual loja está com o menor preço, comparando sempre o <strong>preço por unidade</strong> (por comprimido, no caso dos remédios). Este manual explica cada tela, com imagens da versão de demonstração.</p>
+  <p>Descubra, para cada produto, qual loja está com o menor preço, comparando sempre o <strong>preço por unidade</strong> (por comprimido, quilo, litro, metro ou peça, conforme o tipo de produto). Este manual explica cada tela, com imagens da versão de demonstração.</p>
   <div class="botoes"><a class="pri" href="../demo/">Testar a demonstração</a><a href="../">Abrir o app (com login)</a><a href="https://github.com/opusvix/pesquisa-precos">Código no GitHub</a></div>
 </div></header>
 
@@ -71,23 +71,24 @@ footer{max-width:1100px;margin:0 auto;padding:0 1rem 2.5rem;color:var(--mut);fon
   <a href="#visao">1. Visão geral</a>
   <a href="#comecar">2. Primeiros passos</a>
   <a href="#conceitos">3. Conceitos-chave</a>
-  <a href="#comparador">4. Comparador</a>
-  <a href="#painel">5. Painel</a>
-  <a href="#pesquisar">6. Pesquisar</a>
-  <a href="#lancar">7. Lançar</a>
-  <a href="#importar">8. Importar</a>
-  <a href="#grupos">9. Grupos</a>
-  <a href="#cadastros">10. Cadastros e backup</a>
-  <a href="#celular">11. No celular</a>
-  <a href="#rotina">12. Rotina sugerida</a>
-  <a href="#duvidas">13. Dúvidas e problemas</a>
+  <a href="#colecoes">4. Coleções</a>
+  <a href="#comparador">5. Comparador</a>
+  <a href="#painel">6. Painel</a>
+  <a href="#pesquisar">7. Pesquisar</a>
+  <a href="#lancar">8. Lançar</a>
+  <a href="#importar">9. Importar</a>
+  <a href="#grupos">10. Grupos</a>
+  <a href="#cadastros">11. Cadastros e backup</a>
+  <a href="#celular">12. No celular</a>
+  <a href="#rotina">13. Rotina sugerida</a>
+  <a href="#duvidas">14. Dúvidas e problemas</a>
 </nav>
 
 <main>
 
 <section id="visao">
 <h2>1. Visão geral</h2>
-<p>O <strong>Pesquisa de Preços</strong> guarda os preços de prateleira que você levanta em cada loja e responde a uma pergunta simples: <em>onde esse produto está mais barato hoje?</em> Ele foi criado para remédios de uso contínuo, mas serve para qualquer produto que seja vendido em embalagens de tamanhos diferentes.</p>
+<p>O <strong>Pesquisa de Preços</strong> guarda os preços de prateleira que você levanta em cada loja e responde a uma pergunta simples: <em>onde esse produto está mais barato hoje?</em> Ele nasceu para remédios de uso contínuo, e hoje cada <strong>coleção</strong> pode ter seu tipo de produto (remédios, material de construção, pet, casa e limpeza, ou um tipo criado por você), com os nomes e as unidades de medida certos para ele.</p>
 <h3>Quem usa e o que cada pessoa pode fazer</h3>
 <p>O acesso é por e-mail e senha. Há dois perfis:</p>
 <table>
@@ -95,10 +96,10 @@ footer{max-width:1100px;margin:0 auto;padding:0 1rem 2.5rem;color:var(--mut);fon
 <tr><td>Comparador, Painel, Pesquisar, Lançar</td><td>Sim</td><td>Sim</td></tr>
 <tr><td>Importar preços em lote</td><td>Não</td><td>Sim</td></tr>
 <tr><td>Grupos de equivalência</td><td>Não</td><td>Sim</td></tr>
-<tr><td>Cadastros (lojas, itens) e cópia de segurança</td><td>Não</td><td>Sim</td></tr>
+<tr><td>Cadastros (coleções, lojas, itens) e cópia de segurança</td><td>Não</td><td>Sim</td></tr>
 </table>
 <p>O <strong>usuário Chave</strong> cuida do cadastro e da organização dos dados. Os <strong>membros</strong> (a família, por exemplo) consultam e lançam preços. Cada preço lançado guarda <strong>quem lançou e quando</strong>.</p>
-<div class="aviso"><b>Importante</b>O app compara somente o <strong>preço de prateleira</strong> (sem frete, cupom ou programa de fidelidade). A equivalência entre marcas é um critério seu: confirme qualquer troca de medicamento com o médico ou o farmacêutico.</div>
+<div class="aviso"><b>Importante</b>O app compara somente o <strong>preço de prateleira</strong> (sem frete, cupom ou programa de fidelidade). A equivalência entre marcas é um critério seu: confirme qualquer troca de medicamento com o médico ou o farmacêutico. Em outros tipos de coleção, confira se o produto equivalente atende ao seu uso.</div>
 <div class="dica"><b>Quer apenas experimentar?</b>A <a href="../demo/">demonstração</a> abre sem login, com produtos e lojas fictícios. Você pode mexer em tudo: nada é salvo e, ao recarregar a página, ela volta ao exemplo.</div>
 </section>
 
@@ -125,8 +126,8 @@ footer{max-width:1100px;margin:0 auto;padding:0 1rem 2.5rem;color:var(--mut);fon
 <h2>3. Conceitos-chave</h2>
 <p>Quatro ideias explicam quase tudo o que o app mostra.</p>
 
-<h3>3.1 Preço por comprimido</h3>
-<p>Uma caixa de 60 costuma custar mais que uma de 30, mas isso não diz qual compensa. Por isso o app divide o preço da caixa pela quantidade e compara o <strong>valor por unidade</strong>.</p>
+<h3>3.1 Preço por unidade</h3>
+<p>Uma caixa de 60 costuma custar mais que uma de 30, mas isso não diz qual compensa. Por isso o app divide o preço da embalagem pela quantidade e compara o <strong>valor por unidade</strong>. Nos remédios a unidade é o comprimido; em outros tipos de coleção pode ser o quilo, o litro, o metro, o metro quadrado ou a unidade (peça).</p>
 <div class="exemplo"><b>Exemplo (dados fictícios da demonstração)</b>
 Besilato de Amlodipina 10 mg, caixa com 30 cp, na Droga Norte: R$ 17,23 ÷ 30 = <strong>R$ 0,57 por comprimido</strong>.<br>
 Tensol 10 mg, caixa com 60 cp, na Saúde Mais: R$ 76,03 ÷ 60 = <strong>R$ 1,27 por comprimido</strong>.<br>
@@ -141,7 +142,7 @@ A caixa maior custa mais, mas a diferença real entre os dois é a que aparece p
 <h3>3.4 Sinais que aparecem nos preços</h3>
 <table>
 <tr><th>Sinal</th><th>O que significa</th></tr>
-<tr><td>Célula ou barra em verde</td><td>É o melhor preço por comprimido do grupo ou do produto.</td></tr>
+<tr><td>Célula ou barra em verde</td><td>É o melhor preço por unidade de medida do grupo ou do produto.</td></tr>
 <tr><td>🏷 “3 por R$ 14,61 cada”</td><td>Promoção do tipo <em>leve mais, pague menos</em>: o preço de cada caixa levando a quantidade indicada. O app mostra quanto fica por comprimido nessa condição.</td></tr>
 <tr><td>⚠ ao lado de um preço</td><td>O valor está mais de 30% distante da mediana dos preços do mesmo item. Pode ser promoção real ou um erro de digitação: confira antes de decidir.</td></tr>
 <tr><td>“sem estoque”</td><td>A loja não tinha o produto no dia da pesquisa. Não entra na comparação.</td></tr>
@@ -150,37 +151,74 @@ A caixa maior custa mais, mas a diferença real entre os dois é a que aparece p
 <p>Passe o mouse (ou toque e segure) sobre um preço para ver a data em que ele foi lançado.</p>
 </section>
 
+<section id="colecoes">
+<h2>4. Coleções: um app para cada tipo de produto</h2>
+<p>Uma <strong>coleção</strong> é uma lista separada de lojas, produtos, grupos e preços. Cada uma tem um <strong>tipo de produto</strong>, e é o tipo que decide como o app “fala” com você: os nomes das telas, a unidade de medida (comprimido, quilo, litro…) e os campos do cadastro. Assim, a mesma ferramenta atende a uma lista de remédios e a uma lista de material de oficina, sem misturar uma com a outra.</p>
+<figure><img src="img/oficina.webp" width="1000" height="752" alt="Comparador da coleção Oficina de marcenaria, com preços por metro quadrado, quilo, unidade e litro" loading="lazy"><figcaption>A coleção “Oficina de marcenaria”: o mesmo Comparador, agora com preço por m², kg, un e L.</figcaption></figure>
+<h3>Como escolher a coleção</h3>
+<p>Quando existe mais de uma coleção, aparece o seletor <strong>Coleção</strong> logo abaixo do título, em todas as telas. Trocar de coleção troca tudo de uma vez: cartões, painel, lojas, grupos e lançamentos. O app lembra a última coleção usada naquele aparelho. Se houver só uma, o seletor não aparece.</p>
+<h3>Tipos de produto disponíveis</h3>
+<table>
+<tr><th>Tipo</th><th>Unidades de medida</th><th>Para que serve</th></tr>
+<tr><td>💊 Remédios</td><td>comprimido</td><td>Farmácias. Tem dosagem obrigatória, selo de genérico com o nome original e promoções.</td></tr>
+<tr><td>🧱 Construção e oficina</td><td>kg, litro, metro, m², unidade</td><td>Cimento, tinta, verniz, madeira, parafusos. A <em>especificação</em> (por exemplo, CP-II ou Brilhante) é opcional.</td></tr>
+<tr><td>🐾 Pet</td><td>kg, unidade, litro</td><td>Ração, areia, petiscos e higiene.</td></tr>
+<tr><td>🧴 Casa, higiene e limpeza</td><td>unidade, litro, kg</td><td>Fraldas, detergente, papel higiênico e afins.</td></tr>
+<tr><td>✨ Personalizado</td><td>você escolhe</td><td>Você define como chamar o produto (singular e plural), a variação opcional e as unidades permitidas.</td></tr>
+</table>
+<h3>Criar uma coleção <small>(somente Chave)</small></h3>
+<ol>
+<li>Abra <strong>Cadastros</strong>. A primeira seção é <strong>Coleções</strong>.</li>
+<li>Em <strong>Nova coleção</strong>, digite um nome (por exemplo, <em>Material da oficina</em>) e escolha o <strong>Tipo de produto</strong>. Uma frase embaixo explica o tipo escolhido.</li>
+<li>Se escolher <strong>Personalizado</strong>, preencha o nome do produto no singular e no plural, a variação (opcional) e marque as unidades que fazem sentido. Os demais tipos já vêm prontos.</li>
+<li>Toque em <strong>Criar coleção</strong>. O app já abre a coleção nova, vazia.</li>
+<li>Cadastre as <strong>lojas</strong> e os <strong>itens</strong> dela (seção 11) e, se quiser, os <strong>grupos</strong> (seção 10). Depois é só lançar os preços.</li>
+</ol>
+<figure><img src="img/colecao-nova.webp" width="1000" height="800" alt="Formulário Nova coleção com o tipo Personalizado, os campos de nome no singular e no plural e as unidades de medida" loading="lazy"><figcaption>Nova coleção do tipo Personalizado: você escolhe os nomes e as unidades.</figcaption></figure>
+<figure><img src="img/colecoes.webp" width="1000" height="620" alt="Seção Coleções da tela Cadastros com as coleções Remédios e Oficina de marcenaria" loading="lazy"><figcaption>Cadastros começa pela lista de coleções, com <em>Renomear</em> e <em>Excluir</em>.</figcaption></figure>
+<h3>Regras que valem em todas as coleções</h3>
+<ul>
+<li><strong>Cada coleção tem as suas lojas.</strong> Uma farmácia não aparece na coleção de material de construção, e vice-versa.</li>
+<li><strong>Quantidade com vírgula.</strong> Use 0,9 para um verniz de 0,9 litro ou 5,04 para uma chapa de 5,04 m².</li>
+<li><strong>Grupos só juntam itens da mesma unidade</strong> (e da mesma dosagem ou especificação). Não dá para comparar quilo com litro.</li>
+<li><strong>Renomear</strong> muda só o nome. O tipo de produto não muda depois de criada a coleção. Se errou o tipo, crie outra coleção e apague a antiga.</li>
+<li><strong>Excluir uma coleção apaga tudo o que há nela</strong>: lojas, itens, grupos e todo o histórico de preços. O app mostra o tamanho do estrago e pede confirmação; baixe a cópia completa (JSON) antes. O app sempre mantém pelo menos uma coleção.</li>
+</ul>
+<div class="exemplo"><b>Exemplo (fictício): compras de um escritório</b>
+Uma empresa cria a coleção <em>Papelaria</em> do tipo <em>Personalizado</em>, com produto “material”, plural “materiais” e unidade “unidade”. Papel A4 branco: a resma com 500 folhas custa R$ 27,90 na loja A (R$ 0,0558 por folha) e a caixa com 2.500 folhas custa R$ 128,00 na loja B (R$ 0,0512 por folha). A caixa grande custa 4,6 vezes mais, mas é <strong>8% mais barata por folha</strong>. É essa comparação que o app faz sozinho.</div>
+</section>
+
 <section id="comparador">
-<h2>4. Comparador</h2>
-<p>É a tela inicial. Cada cartão é um <strong>grupo</strong> ou um <strong>produto</strong> e mostra o melhor preço do momento: preço por comprimido, a loja, a embalagem, o preço da caixa e quanto ele é mais barato que o pior preço encontrado.</p>
+<h2>5. Comparador</h2>
+<p>É a tela inicial. Cada cartão é um <strong>grupo</strong> ou um <strong>produto</strong> e mostra o melhor preço do momento: preço por unidade (nos remédios, por comprimido), a loja, a embalagem, o preço da embalagem e quanto ele é mais barato que o pior preço encontrado.</p>
 <figure><img src="img/comparador.webp" width="1000" height="800" alt="Tela do Comparador com cinco cartões de produtos e grupos, cada um com o melhor preço por comprimido" loading="lazy"><figcaption>Comparador: o melhor preço de cada grupo ou produto. Use a caixa de busca no topo para filtrar.</figcaption></figure>
 <h3>Abrindo um cartão</h3>
-<p>Toque em um cartão para ver o detalhe: o <strong>ranking</strong> por preço por comprimido (todas as lojas e embalagens) e a <strong>tabela de preços por loja</strong>, com o valor da caixa e o valor por comprimido.</p>
+<p>Toque em um cartão para ver o detalhe: o <strong>ranking</strong> por preço por unidade (todas as lojas e embalagens) e a <strong>tabela de preços por loja</strong>, com o valor da embalagem e o valor por unidade.</p>
 <figure><img src="img/comparador-detalhe.webp" width="948" height="863" alt="Cartão do grupo Pressão 10 aberto, com ranking de preços e tabela por loja" loading="lazy"><figcaption>Cartão aberto: ranking, tabela por loja, a promoção 🏷 e um preço marcado com ⚠.</figcaption></figure>
 <h3>Histórico de um item</h3>
-<p>O link <strong>histórico</strong>, ao lado de cada item da tabela, abre a evolução do preço da caixa em cada loja. Há também a opção <em>Ver como tabela</em>, com a data, a loja e o valor de cada lançamento.</p>
-<figure><img src="img/historico.webp" width="1000" height="861" alt="Gráfico de linhas com o histórico de preços de um item em cinco lojas" loading="lazy"><figcaption>Histórico: cada linha é uma loja; cada ponto, uma pesquisa.</figcaption></figure>
+<p>O link <strong>histórico</strong>, ao lado de cada item da tabela, abre a evolução do preço da embalagem em cada loja. Há também a opção <em>Ver como tabela</em>, com a data, a loja e o valor de cada lançamento.</p>
+<figure><img src="img/historico.webp" width="1000" height="905" alt="Gráfico de linhas com o histórico de preços de um item em cinco lojas" loading="lazy"><figcaption>Histórico: cada linha é uma loja; cada ponto, uma pesquisa.</figcaption></figure>
 </section>
 
 <section id="painel">
-<h2>5. Painel</h2>
+<h2>6. Painel</h2>
 <p>Resume a situação em quatro números e quatro blocos. Serve para responder <em>“qual loja vale mais a pena no geral?”</em>.</p>
-<figure><img src="img/painel.webp" width="1000" height="1817" alt="Painel com indicadores, ranking de lojas, economia por produto e gráfico de evolução no tempo" loading="lazy"><figcaption>Painel: indicadores, quem vence mais, quanto cada loja custa a mais, onde a escolha da loja mais compensa e a evolução no tempo.</figcaption></figure>
+<figure><img src="img/painel.webp" width="1000" height="1861" alt="Painel com indicadores, ranking de lojas, economia por produto e gráfico de evolução no tempo" loading="lazy"><figcaption>Painel: indicadores, quem vence mais, quanto cada loja custa a mais, onde a escolha da loja mais compensa e a evolução no tempo.</figcaption></figure>
 <table>
 <tr><th>Bloco</th><th>Como ler</th></tr>
 <tr><td>Indicadores do topo</td><td>Quantos remédios e grupos, quantas lojas, quantos preços estão ativos e que parte deles foi atualizada nos últimos 30 dias.</td></tr>
 <tr><td>Quem tem o melhor preço</td><td>Em quantos produtos e grupos cada loja é a mais barata hoje.</td></tr>
 <tr><td>Quanto cada loja custa a mais</td><td>Média de quanto o melhor preço da loja fica acima do melhor preço do produto. Quanto menor, melhor. Só entram os produtos em que a loja tem preço.</td></tr>
-<tr><td>Onde escolher a loja mais compensa</td><td>Economia, por comprimido, de comprar no melhor preço em vez de no pior. Mostra onde a escolha da loja pesa mais.</td></tr>
-<tr><td>Evolução no tempo</td><td>Menor preço por comprimido de cada loja a cada data de pesquisa. Escolha o produto ou grupo na lista acima do gráfico.</td></tr>
+<tr><td>Onde escolher a loja mais compensa</td><td>Economia, por unidade de medida, de comprar no melhor preço em vez de no pior. Mostra onde a escolha da loja pesa mais.</td></tr>
+<tr><td>Evolução no tempo</td><td>Menor preço por unidade de medida de cada loja a cada data de pesquisa. Escolha o produto ou grupo na lista acima do gráfico.</td></tr>
 </table>
 <div class="dica"><b>Como interpretar</b>Uma loja pode vencer em poucos itens e ainda assim custar pouco a mais no geral. Olhe os dois primeiros blocos juntos antes de escolher uma loja fixa para todas as compras.</div>
 </section>
 
 <section id="pesquisar">
-<h2>6. Pesquisar</h2>
+<h2>7. Pesquisar</h2>
 <p>É a tela de <strong>planejamento da pesquisa</strong>: ela mostra o que está desatualizado e ajuda a levantar os preços de uma ida (ou de uma visita ao site) às lojas.</p>
-<figure><img src="img/pesquisar.webp" width="1000" height="1504" alt="Tela Pesquisar com a lista de remédios marcados e as tabelas de preço atual e idade por loja" loading="lazy"><figcaption>Pesquisar: marque o que vai conferir e veja, por loja, o preço atual e há quantos dias ele foi lançado.</figcaption></figure>
+<figure><img src="img/pesquisar.webp" width="1000" height="1548" alt="Tela Pesquisar com a lista de remédios marcados e as tabelas de preço atual e idade por loja" loading="lazy"><figcaption>Pesquisar: marque o que vai conferir e veja, por loja, o preço atual e há quantos dias ele foi lançado.</figcaption></figure>
 <ol>
 <li><strong>Marque</strong> um ou mais remédios ou grupos. O botão <em>Marcar os 5 mais desatualizados</em> faz a escolha por você; <em>Marcar todos da lista</em> e <em>Limpar seleção</em> completam os atalhos, e a caixa de filtro encurta a lista.</li>
 <li>Abaixo aparece uma tabela por item com o <strong>preço atual</strong> de cada loja e a <strong>idade</strong> dele: <span class="selo">hoje</span> em verde, “há X dias”, e em vermelho o que passou de 90 dias ou nunca foi lançado.</li>
@@ -190,7 +228,7 @@ A caixa maior custa mais, mas a diferença real entre os dois é a que aparece p
 </section>
 
 <section id="lancar">
-<h2>7. Lançar</h2>
+<h2>8. Lançar</h2>
 <p>Use quando você olhou os preços em <strong>uma loja</strong> e quer registrá-los, digitando à mão.</p>
 <figure><img src="img/lancar.webp" width="1000" height="1250" alt="Tela Lançar com a loja escolhida, campos de preço preenchidos e uma linha marcada como sem estoque" loading="lazy"><figcaption>Lançar: escolha a loja e preencha só o que conferiu.</figcaption></figure>
 <ol>
@@ -205,14 +243,14 @@ A caixa maior custa mais, mas a diferença real entre os dois é a que aparece p
 </section>
 
 <section id="importar">
-<h2>8. Importar <small>(somente Chave)</small></h2>
+<h2>9. Importar <small>(somente Chave)</small></h2>
 <p>Para lançar muitos preços de uma vez, por exemplo depois de consultar os sites das lojas ou de organizar uma planilha. Cole uma linha por preço, com as colunas separadas por ponto e vírgula:</p>
 <pre>loja; produto; dosagem; qtd; preço; promo-qtd; promo-preço-cada</pre>
 <p>As duas últimas colunas são opcionais. Escreva <code>sem estoque</code> no lugar do preço quando faltar. A loja e o produto precisam já estar cadastrados, com o nome igual ao do cadastro.</p>
 <pre>Farmácia Central;Alivium;50;30;62,90
 Droga Norte;Alivium;50;30;60,50;2;55,00
 Saúde Mais;Tensol;10;60;sem estoque</pre>
-<figure><img src="img/importar.webp" width="1000" height="1203" alt="Tela Importar com a lista colada e a conferência mostrando quatro linhas prontas e uma com erro" loading="lazy"><figcaption>Importar: o app mostra a conferência antes de gravar.</figcaption></figure>
+<figure><img src="img/importar.webp" width="1000" height="1267" alt="Tela Importar com a lista colada e a conferência mostrando quatro linhas prontas e uma com erro" loading="lazy"><figcaption>Importar: o app mostra a conferência antes de gravar.</figcaption></figure>
 <ol>
 <li>Cole a lista, escolha a <strong>origem dos preços</strong> (<em>Site da loja</em> ou <em>Digitação / loja física</em>) e toque em <strong>Conferir lista</strong>.</li>
 <li>Leia a conferência. Cada linha mostra o <strong>preço atual → o novo</strong> e a variação. O sinal ⚠ marca variação de mais de 30%. Linhas com erro (item não cadastrado, por exemplo) aparecem em vermelho e <strong>são ignoradas</strong>.</li>
@@ -222,7 +260,7 @@ Saúde Mais;Tensol;10;60;sem estoque</pre>
 </section>
 
 <section id="grupos">
-<h2>9. Grupos <small>(somente Chave)</small></h2>
+<h2>10. Grupos <small>(somente Chave)</small></h2>
 <p>Aqui o usuário Chave cria e edita os grupos de remédios equivalentes. Remédios fora de um grupo são comparados apenas entre as suas próprias embalagens (30 e 60, por exemplo).</p>
 <figure><img src="img/grupos.webp" width="1000" height="800" alt="Lista de grupos de remédios equivalentes com os botões Editar e Excluir" loading="lazy"><figcaption>Lista de grupos, com os nomes dos remédios de cada um.</figcaption></figure>
 <ol>
@@ -230,35 +268,35 @@ Saúde Mais;Tensol;10;60;sem estoque</pre>
 <li>Marque os remédios equivalentes. Itens já usados em outro grupo ou de outra dosagem ficam desabilitados, com o motivo ao lado.</li>
 <li>Toque em <strong>Salvar grupo</strong>.</li>
 </ol>
-<figure><img src="img/grupo-editar.webp" width="1000" height="815" alt="Editor de grupo com a lista de remédios marcados e itens bloqueados em cinza" loading="lazy"><figcaption>Editor de grupo: só é possível juntar itens da mesma dosagem.</figcaption></figure>
+<figure><img src="img/grupo-editar.webp" width="1000" height="859" alt="Editor de grupo com a lista de remédios marcados e itens bloqueados em cinza" loading="lazy"><figcaption>Editor de grupo: só é possível juntar itens da mesma dosagem.</figcaption></figure>
 <p>Excluir um grupo <strong>não apaga os remédios nem os preços</strong>: eles apenas deixam de ser comparados em conjunto.</p>
 </section>
 
 <section id="cadastros">
-<h2>10. Cadastros e cópia de segurança <small>(somente Chave)</small></h2>
-<figure><img src="img/cadastros.webp" width="1000" height="1500" alt="Tela Cadastros com a lista de lojas, o formulário de novo remédio e a lista de itens" loading="lazy"><figcaption>Cadastros: lojas e remédios (itens).</figcaption></figure>
+<h2>11. Cadastros e cópia de segurança <small>(somente Chave)</small></h2>
+<figure><img src="img/cadastros.webp" width="1000" height="1500" alt="Tela Cadastros com a lista de lojas, o formulário de novo remédio e a lista de itens" loading="lazy"><figcaption>Cadastros: coleções, lojas e itens. Os nomes e campos do item seguem o tipo da coleção em uso.</figcaption></figure>
 <h3>Lojas</h3>
 <p>Digite o nome em <strong>Nova loja</strong> e toque em <strong>Adicionar</strong>. <strong>Atenção:</strong> excluir uma loja apaga também <strong>todos os preços lançados nela</strong>, e isso não tem volta. O app pede confirmação antes; baixe a cópia de segurança antes de excluir.</p>
-<h3>Remédios (itens)</h3>
-<p>Informe <strong>Nome</strong>, <strong>Dosagem</strong> e <strong>Qtd (cp)</strong>. <strong>Cada tamanho de embalagem é um item separado</strong>: a caixa de 30 e a de 60 são dois itens com o mesmo nome. Para um genérico, marque <em>É um medicamento genérico</em>, use o nome da substância e preencha o <em>nome original</em>. Nos itens já criados, os botões <em>Marcar genérico</em>, <em>Nome original</em> e <em>Excluir</em> cobrem as correções. Excluir um item também apaga <strong>todos os preços dele</strong> (com confirmação, e sem volta).</p>
+<h3>Itens (os produtos da coleção)</h3>
+<p>Os campos seguem o tipo da coleção. Em <em>Remédios</em>, informe <strong>Nome</strong>, <strong>Dosagem</strong> e <strong>Qtd (cp)</strong>. Nos outros tipos, informe <strong>Nome</strong>, a variação (se houver), a <strong>Quantidade</strong> e a <strong>Unidade</strong> (kg, L, m, m², un). <strong>Cada tamanho de embalagem é um item separado</strong>: a caixa de 30 e a de 60, ou o saco de 25 kg e o de 50 kg, são dois itens com o mesmo nome. Só na coleção de remédios, para um genérico, marque <em>É um medicamento genérico</em>, use o nome da substância e preencha o <em>nome original</em>. Nos itens já criados, os botões <em>Marcar genérico</em>, <em>Nome original</em> e <em>Excluir</em> cobrem as correções. Excluir um item também apaga <strong>todos os preços dele</strong> (com confirmação, e sem volta).</p>
 <h3>Cópia de segurança</h3>
 <figure><img src="img/backup.webp" width="1000" height="150" alt="Seção Cópia de segurança com os botões para baixar a planilha CSV e a cópia completa em JSON" loading="lazy"><figcaption>Dois botões: planilha do histórico e cópia completa.</figcaption></figure>
 <ul>
-<li><strong>Baixar histórico de preços (planilha CSV):</strong> abre direto no Excel, com todos os lançamentos (data, loja, produto, preço, preço por comprimido, promoção e origem). Serve para análises e gráficos próprios.</li>
-<li><strong>Baixar cópia completa (JSON):</strong> guarda lojas, itens, grupos e histórico. É a cópia de segurança para o caso de algo dar errado.</li>
+<li><strong>Baixar histórico de preços (planilha CSV):</strong> abre direto no Excel, com todos os lançamentos de todas as coleções (data, loja, produto, dosagem, quantidade, grupo, situação, preço, preço por unidade, promoção, origem, unidade e coleção). Serve para análises e gráficos próprios.</li>
+<li><strong>Baixar cópia completa (JSON):</strong> guarda coleções, lojas, itens, grupos e histórico. É a cópia de segurança para o caso de algo dar errado.</li>
 </ul>
 <div class="dica"><b>Hábito recomendado</b>Baixe as duas cópias uma vez por mês e guarde em uma pasta do computador ou na nuvem.</div>
 </section>
 
 <section id="celular">
-<h2>11. No celular</h2>
-<p>O app se adapta à tela pequena: o menu superior rola para o lado e os cartões ocupam a largura toda. É a forma mais prática de usar <strong>dentro da loja</strong>.</p>
-<figure class="duas"><div><img src="img/celular.webp" width="390" height="800" alt="Comparador no celular" loading="lazy"><figcaption>Comparador no celular.</figcaption></div><div><img src="img/celular-detalhe.webp" width="390" height="800" alt="Cartão aberto no celular com o ranking de preços" loading="lazy"><figcaption>Cartão aberto, com o ranking.</figcaption></div></figure>
+<h2>12. No celular</h2>
+<p>O app se adapta à tela pequena: o menu superior rola para o lado, o seletor de coleção ocupa a largura toda e os cartões acompanham a tela. É a forma mais prática de usar <strong>dentro da loja</strong>.</p>
+<figure class="duas"><div><img src="img/celular-oficina.webp" width="390" height="800" alt="Coleção Oficina de marcenaria no celular, com o seletor de coleção no topo" loading="lazy"><figcaption>Outra coleção no celular.</figcaption></div><div><img src="img/celular.webp" width="390" height="800" alt="Comparador no celular" loading="lazy"><figcaption>Comparador no celular.</figcaption></div><div><img src="img/celular-detalhe.webp" width="390" height="800" alt="Cartão aberto no celular com o ranking de preços" loading="lazy"><figcaption>Cartão aberto, com o ranking.</figcaption></div></figure>
 <p>Sem internet, o app mostra os <strong>últimos dados baixados</strong> e avisa em uma faixa amarela no topo. Para lançar preços é preciso estar online.</p>
 </section>
 
 <section id="rotina">
-<h2>12. Rotina sugerida</h2>
+<h2>13. Rotina sugerida</h2>
 <ol>
 <li><strong>Pesquisar:</strong> marque os 5 mais desatualizados e veja o que falta conferir.</li>
 <li><strong>Levantar os preços:</strong> nas lojas ou nos sites, sempre o preço de prateleira da caixa de 1 unidade.</li>
@@ -270,19 +308,21 @@ Saúde Mais;Tensol;10;60;sem estoque</pre>
 </section>
 
 <section id="duvidas">
-<h2>13. Dúvidas e problemas</h2>
+<h2>14. Dúvidas e problemas</h2>
 <details><summary>A tela está sem formatação, “embolada” ou com aparência antiga</summary><p>O navegador guardou arquivos antigos. Pressione <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>R</kbd>. No celular, feche o app por completo e abra de novo.</p></details>
 <details><summary>Aparece “Conta sem acesso”</summary><p>O seu e-mail está correto, mas ainda não foi liberado. Peça ao administrador do app para liberar o acesso e toque em <strong>Tentar de novo</strong>.</p></details>
 <details><summary>Aparece “Sua sessão expirou”</summary><p>Entre de novo com e-mail e senha. Nada do que estava salvo se perde.</p></details>
 <details><summary>Esqueci a senha</summary><p>Peça ao administrador para redefinir a senha. Depois de entrar, troque-a pelo botão <strong>Senha</strong>.</p></details>
 <details><summary>Um preço aparece com ⚠</summary><p>O valor está muito diferente do normal para aquele item. Confira no site ou na loja: se foi erro de digitação, lance o valor correto (o novo registro passa a valer).</p></details>
 <details><summary>Lancei um preço errado. Como corrijo?</summary><p>Lance o valor certo na mesma loja. O mais recente é o que vale, e o registro anterior fica no histórico.</p></details>
-<details><summary>Um remédio não entra na comparação</summary><p>Verifique se há preço lançado em alguma loja (itens “sem estoque” e sem preço ficam de fora) e, no caso de grupos, se o item foi incluído no grupo.</p></details>
-<details><summary>Posso usar para outros produtos?</summary><p>Sim. Cadastre os produtos em <em>Cadastros</em> com nome, tamanho da embalagem e quantidade, e o app compara o preço por unidade do mesmo jeito.</p></details>
+<details><summary>Um item não entra na comparação</summary><p>Verifique se há preço lançado em alguma loja (itens “sem estoque” e sem preço ficam de fora) e, no caso de grupos, se o item foi incluído no grupo.</p></details>
+<details><summary>Posso usar para outros produtos além de remédios?</summary><p>Sim. Crie uma <strong>coleção</strong> (seção 4) do tipo que combina com o produto: construção e oficina, pet, casa e limpeza, ou personalizado. Cada coleção tem suas lojas, seus grupos e as unidades certas (quilo, litro, metro…).</p></details>
+<details><summary>Não aparece o seletor de coleção</summary><p>Ele só aparece quando existem duas ou mais coleções. O usuário Chave cria a segunda em <em>Cadastros</em> → <em>Coleções</em>.</p></details>
+<details><summary>Troquei de coleção e sumiram meus preços</summary><p>Eles não sumiram: cada coleção mostra só os próprios dados. Volte ao seletor e escolha a coleção anterior.</p></details>
 </section>
 
 </main>
 </div>
-<footer>Manual do app Pesquisa de Preços, versão 12. Todos os nomes de produtos, lojas e preços das imagens são fictícios e existem só na demonstração. Um projeto da ESG Serviços Técnicos.</footer>
+<footer>Manual do app Pesquisa de Preços, versão 13. Todos os nomes de produtos, lojas e preços das imagens são fictícios e existem só na demonstração. Um projeto da ESG Serviços Técnicos.</footer>
 </body>
 </html>
